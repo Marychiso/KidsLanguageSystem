@@ -436,6 +436,358 @@ export default function CategoriesScreen() {
   }
 
   function handleCategoryPress(categoryId: CategoryId) {
+    // MARY: Kiswahili Shapes lesson
+    if (
+      languageId === 'swahili' &&
+      validActivity === 'lessons' &&
+      categoryId === 'shapes'
+    ) {
+      router.push('/mary/swahili-shapes');
+      return;
+    }
+
+    // MARY: Kiswahili Fruits lesson
+    if (
+      languageId === 'swahili' &&
+      validActivity === 'lessons' &&
+      categoryId === 'fruits'
+    ) {
+      router.push('/mary/swahili-fruits');
+      return;
+    }
+
+    // MARY: Kiswahili Colors lesson
+    if (
+      languageId === 'swahili' &&
+      validActivity === 'lessons' &&
+      categoryId === 'colors'
+    ) {
+      router.push('/mary/swahili-colors');
+      return;
+    }
+
+    // MARY: Kiswahili Animals lesson
+    if (
+      languageId === 'swahili' &&
+      validActivity === 'lessons' &&
+      categoryId === 'animals'
+    ) {
+      router.push('/mary/swahili-animals');
+      return;
+    }
+
+    // MARY: Kiswahili Alphabet lesson
+    if (
+      languageId === 'swahili' &&
+      validActivity === 'lessons' &&
+      categoryId === 'alphabet'
+    ) {
+      router.push('/mary/swahili-alphabet');
+      return;
+    }
+
+    // MARY: Mandarin Shapes Quiz
+    if (
+      languageId === 'chinese' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'shapes'
+    ) {
+      router.push('/mary/chinese-shapes-quiz');
+      return;
+    }
+
+    // MARY: Mandarin Fruits Quiz
+    if (
+      languageId === 'chinese' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'fruits'
+    ) {
+      router.push('/mary/chinese-fruits-quiz');
+      return;
+    }
+
+    // MARY: Mandarin Colors Quiz
+    if (
+      languageId === 'chinese' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'colors'
+    ) {
+      router.push('/mary/chinese-colors-quiz');
+      return;
+    }
+
+    // MARY: Mandarin Animals Quiz
+    if (
+      languageId === 'chinese' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'animals'
+    ) {
+      router.push('/mary/chinese-animals-quiz');
+      return;
+    }
+
+    // MARY: Mandarin Pinyin & Tones Quiz
+    if (
+      languageId === 'chinese' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'alphabet'
+    ) {
+      router.push('/mary/chinese-alphabet-quiz');
+      return;
+    }
+
+
+    // MARY: Mandarin Shapes Lesson
+    if (
+      languageId === 'chinese' &&
+      validActivity === 'lessons' &&
+      categoryId === 'shapes'
+    ) {
+      router.push('/mary/chinese-shapes');
+      return;
+    }
+
+    // MARY: Mandarin Fruits Lesson
+    if (
+      languageId === 'chinese' &&
+      validActivity === 'lessons' &&
+      categoryId === 'fruits'
+    ) {
+      router.push('/mary/chinese-fruits');
+      return;
+    }
+
+    // MARY: Mandarin Colors Lesson
+    if (
+      languageId === 'chinese' &&
+      validActivity === 'lessons' &&
+      categoryId === 'colors'
+    ) {
+      router.push('/mary/chinese-colors');
+      return;
+    }
+
+    // MARY: Mandarin Animals Lesson
+    if (
+      languageId === 'chinese' &&
+      validActivity === 'lessons' &&
+      categoryId === 'animals'
+    ) {
+      router.push('/mary/chinese-animals');
+      return;
+    }
+
+    // MARY: Mandarin Pinyin and Tones (Alphabet category)
+    if (
+      languageId === 'chinese' &&
+      validActivity === 'lessons' &&
+      categoryId === 'alphabet'
+    ) {
+      router.push('/mary/chinese-alphabet');
+      return;
+    }
+
+    // MARY: Spanish Shapes Quiz
+    if (
+      languageId === 'spanish' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'shapes'
+    ) {
+      router.push('/mary/spanish-shapes-quiz');
+      return;
+    }
+
+    // MARY: Spanish Fruits Quiz
+    if (
+      languageId === 'spanish' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'fruits'
+    ) {
+      router.push('/mary/spanish-fruits-quiz');
+      return;
+    }
+
+    // MARY: Spanish Colors Quiz
+    if (
+      languageId === 'spanish' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'colors'
+    ) {
+      router.push('/mary/spanish-colors-quiz');
+      return;
+    }
+
+    // MARY: Spanish Animals Quiz
+    if (
+      languageId === 'spanish' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'animals'
+    ) {
+      router.push('/mary/spanish-animals-quiz');
+      return;
+    }
+
+    // MARY: Spanish Alphabet Quiz
+    if (
+      languageId === 'spanish' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'alphabet'
+    ) {
+      router.push('/mary/spanish-alphabet-quiz');
+      return;
+    }
+
+    // MARY: Spanish Colors Lesson
+    if (
+      languageId === 'spanish' &&
+      validActivity === 'lessons' &&
+      categoryId === 'colors'
+    ) {
+      router.push('/mary/spanish-colors');
+      return;
+    }
+
+    // MARY: Spanish Animals Lesson
+    if (
+      languageId === 'spanish' &&
+      validActivity === 'lessons' &&
+      categoryId === 'animals'
+    ) {
+      router.push('/mary/spanish-animals');
+      return;
+    }
+
+    // MARY: Spanish Shapes Lesson
+    if (
+      languageId === 'spanish' &&
+      validActivity === 'lessons' &&
+      categoryId === 'shapes'
+    ) {
+      router.push('/mary/spanish-shapes');
+      return;
+    }
+
+    // MARY: Spanish Fruits Lesson
+    if (
+      languageId === 'spanish' &&
+      validActivity === 'lessons' &&
+      categoryId === 'fruits'
+    ) {
+      router.push('/mary/spanish-fruits');
+      return;
+    }
+
+    // MARY: Spanish Alphabet Lesson (NEW)
+    if (
+      languageId === 'spanish' &&
+      validActivity === 'lessons' &&
+      categoryId === 'alphabet'
+    ) {
+      router.push('/mary/spanish-alphabet');
+      return;
+    }
+
+    // MARY: Turkish Alphabet Lesson
+    if (
+      languageId === 'turkish' &&
+      validActivity === 'lessons' &&
+      categoryId === 'alphabet'
+    ) {
+      router.push('/mary/turkish-alphabet');
+      return;
+    }
+
+    // MARY: Turkish Animals Lesson
+    if (
+      languageId === 'turkish' &&
+      validActivity === 'lessons' &&
+      categoryId === 'animals'
+    ) {
+      router.push('/mary/turkish-animals');
+      return;
+    }
+
+    // MARY: Turkish Colors Lesson
+    if (
+      languageId === 'turkish' &&
+      validActivity === 'lessons' &&
+      categoryId === 'colors'
+    ) {
+      router.push('/mary/turkish-colors');
+      return;
+    }
+
+    // MARY: Turkish Fruits Lesson
+    if (
+      languageId === 'turkish' &&
+      validActivity === 'lessons' &&
+      categoryId === 'fruits'
+    ) {
+      router.push('/mary/turkish-fruits');
+      return;
+    }
+
+    // MARY: Turkish Shapes Lesson
+    if (
+      languageId === 'turkish' &&
+      validActivity === 'lessons' &&
+      categoryId === 'shapes'
+    ) {
+      router.push('/mary/turkish-shapes');
+      return;
+    }
+
+    // MARY: Turkish Shapes Quiz
+    if (
+      languageId === 'turkish' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'shapes'
+    ) {
+      router.push('/mary/turkish-shapes-quiz');
+      return;
+    }
+
+    // MARY: Turkish Fruits Quiz
+    if (
+      languageId === 'turkish' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'fruits'
+    ) {
+      router.push('/mary/turkish-fruits-quiz');
+      return;
+    }
+
+    // MARY: Turkish Colors Quiz
+    if (
+      languageId === 'turkish' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'colors'
+    ) {
+      router.push('/mary/turkish-colors-quiz');
+      return;
+    }
+
+    // MARY: Turkish Animals Quiz
+    if (
+      languageId === 'turkish' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'animals'
+    ) {
+      router.push('/mary/turkish-animals-quiz');
+      return;
+    }
+
+    // MARY: Turkish Alphabet Quiz
+    if (
+      languageId === 'turkish' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'alphabet'
+    ) {
+      router.push('/mary/turkish-alphabet-quiz');
+      return;
+    }
+
+    // Preserve Cindy's stories for English, French, Turkish, Spanish and Chinese.
     if (validActivity === 'stories' && languageId !== 'swahili') {
       router.push({
         pathname: storyRoutes[languageId][categoryId],
