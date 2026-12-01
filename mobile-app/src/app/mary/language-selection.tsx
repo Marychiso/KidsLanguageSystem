@@ -1,4 +1,3 @@
-
 import React from 'react';
 import {
   View,
@@ -7,7 +6,7 @@ import {
   ScrollView,
   Pressable,
   StyleSheet,
-  ImageSourcePropType,
+  type ImageSourcePropType,
 } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -58,10 +57,10 @@ const languages: {
     color: '#E8DFFF',
   },
   {
-    id: 'swahili',
-    name: 'Swahili',
-    greeting: 'Jambo!',
-    flag: require('../../../assets/flags/swahili.png'),
+    id: 'russian',
+    name: 'Russian',
+    greeting: 'Привет!',
+    flag: require('../../../assets/flags/russian.png'),
     color: C.green,
   },
 ];
@@ -102,23 +101,14 @@ export default function LanguageSelection() {
             pressed && styles.pressed,
           ]}
         >
-          <Text style={styles.backText}>
-            ← Go Back
-          </Text>
+          <Text style={styles.backText}>← Go Back</Text>
         </Pressable>
 
         {/* Welcome header */}
         <View style={styles.header}>
           <Text style={styles.globe}>🌍</Text>
-
-          <Text style={styles.heading}>
-            Choose Your Language!
-          </Text>
-
-          <Text style={styles.subtitle}>
-            Hello, Little Explorer! 🌟
-          </Text>
-
+          <Text style={styles.heading}>Choose Your Language!</Text>
+          <Text style={styles.subtitle}>Hello, Little Explorer! 🌟</Text>
           <Text style={styles.description}>
             Every language is a new adventure.
             Which one will you explore today?
@@ -126,10 +116,7 @@ export default function LanguageSelection() {
         </View>
 
         {/* Language cards */}
-        <Text style={styles.sectionTitle}>
-          Pick Your Adventure! 🚀
-        </Text>
-
+        <Text style={styles.sectionTitle}>Pick Your Adventure! 🚀</Text>
         <View style={styles.grid}>
           {languages.map((language) => (
             <Pressable
@@ -152,19 +139,10 @@ export default function LanguageSelection() {
                   accessibilityLabel={`${language.name} flag`}
                 />
               </View>
-
-              <Text style={styles.languageName}>
-                {language.name}
-              </Text>
-
-              <Text style={styles.greeting}>
-                {language.greeting}
-              </Text>
-
+              <Text style={styles.languageName}>{language.name}</Text>
+              <Text style={styles.greeting}>{language.greeting}</Text>
               <View style={styles.exploreButton}>
-                <Text style={styles.exploreText}>
-                  Explore →
-                </Text>
+                <Text style={styles.exploreText}>Explore →</Text>
               </View>
             </Pressable>
           ))}
@@ -172,14 +150,8 @@ export default function LanguageSelection() {
 
         {/* Encouragement section */}
         <View style={styles.footerCard}>
-          <Text style={styles.footerEmoji}>
-            ✨🎉✨
-          </Text>
-
-          <Text style={styles.footerTitle}>
-            You're a Language Superstar!
-          </Text>
-
+          <Text style={styles.footerEmoji}>✨🎉✨</Text>
+          <Text style={styles.footerTitle}>You're a Language Superstar!</Text>
           <Text style={styles.footerDescription}>
             Learn new words, make discoveries,
             and have fun along the way!
@@ -195,13 +167,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
   },
-
   content: {
     paddingHorizontal: 20,
     paddingTop: 14,
     paddingBottom: 45,
   },
-
   // Back navigation
   backButton: {
     alignSelf: 'flex-start',
@@ -213,13 +183,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 20,
   },
-
   backText: {
     color: C.primary,
     fontSize: 15,
     fontWeight: '700',
   },
-
+  pressed: {
+    opacity: 0.8,
+    transform: [{ scale: 0.97 }],
+  },
   // Welcome header
   header: {
     backgroundColor: C.green,
@@ -228,19 +200,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 26,
   },
-
   globe: {
     fontSize: 70,
     marginBottom: 12,
   },
-
   heading: {
     fontSize: 26,
     fontWeight: '800',
     color: C.text,
     textAlign: 'center',
   },
-
   subtitle: {
     fontSize: 17,
     fontWeight: '700',
@@ -248,7 +217,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
     textAlign: 'center',
   },
-
   description: {
     fontSize: 14,
     color: C.textSecondary,
@@ -256,7 +224,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: 10,
   },
-
   // Language cards
   sectionTitle: {
     fontSize: 21,
@@ -264,13 +231,11 @@ const styles = StyleSheet.create({
     color: C.text,
     marginBottom: 16,
   },
-
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
   },
-
   languageCard: {
     width: '48%',
     borderRadius: 25,
@@ -280,7 +245,6 @@ const styles = StyleSheet.create({
     minHeight: 210,
     justifyContent: 'center',
   },
-
   // Flag image container
   flagCircle: {
     width: 84,
@@ -291,19 +255,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 12,
   },
-
   flagImage: {
     width: 58,
     height: 42,
   },
-
   languageName: {
     fontSize: 19,
     fontWeight: '800',
     color: C.text,
     textAlign: 'center',
   },
-
   greeting: {
     fontSize: 14,
     fontWeight: '600',
@@ -311,7 +272,6 @@ const styles = StyleSheet.create({
     marginTop: 6,
     textAlign: 'center',
   },
-
   exploreButton: {
     backgroundColor: C.white,
     borderRadius: 16,
@@ -319,13 +279,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginTop: 14,
   },
-
   exploreText: {
     fontSize: 13,
     fontWeight: '800',
     color: C.primary,
   },
-
   // Encouragement section
   footerCard: {
     backgroundColor: C.yellow,
@@ -334,29 +292,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 10,
   },
-
   footerEmoji: {
     fontSize: 27,
     marginBottom: 10,
   },
-
   footerTitle: {
     fontSize: 18,
     fontWeight: '800',
     color: C.text,
     textAlign: 'center',
   },
-
   footerDescription: {
     fontSize: 13,
     color: C.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginTop: 8,
-  },
-
-  pressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.97 }],
   },
 });

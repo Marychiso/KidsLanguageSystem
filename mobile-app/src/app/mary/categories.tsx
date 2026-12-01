@@ -20,7 +20,7 @@ type LanguageId =
   | 'turkish'
   | 'spanish'
   | 'chinese'
-  | 'swahili';
+  | 'russian';
 
 type Translation = {
   activities: Record<ActivityId, string>;
@@ -187,44 +187,25 @@ const translations: Record<LanguageId, Translation> = {
     comingSoon: '这个活动即将推出！',
   },
 
-  swahili: {
+  russian: {
     activities: {
-      lessons: 'Masomo',
-      quizzes: 'Majaribio',
-      stories: 'Hadithi',
-      games: 'Michezo',
+      lessons: 'Уроки', quizzes: 'Викторины', stories: 'Истории', games: 'Игры',
     },
-    greeting: 'Habari, mvumbuzi mdogo! 🌟',
-    question: 'Ungependa kuchunguza nini leo?',
-    sectionTitle: 'Chagua mada unayoipenda zaidi!',
-    back: 'Rudi Nyuma',
-    explore: 'Chunguza',
+    greeting: 'Привет, маленький исследователь! 🌟',
+    question: 'Что ты хочешь изучить сегодня?',
+    sectionTitle: 'Выбери любимую тему!',
+    back: 'Назад',
+    explore: 'Открыть',
     categories: {
-      alphabet: {
-        title: 'Alfabeti',
-        description: 'Jifunze alfabeti!',
-      },
-      animals: {
-        title: 'Wanyama',
-        description: 'Wafahamu marafiki wanyama!',
-      },
-      colors: {
-        title: 'Rangi',
-        description: 'Gundua rangi mbalimbali!',
-      },
-      fruits: {
-        title: 'Matunda',
-        description: 'Gundua matunda matamu!',
-      },
-      shapes: {
-        title: 'Maumbo',
-        description: 'Jifunze maumbo mbalimbali!',
-      },
+      alphabet: { title: 'Алфавит', description: 'Учим русские буквы!' },
+      animals: { title: 'Животные', description: 'Знакомимся с животными!' },
+      colors: { title: 'Цвета', description: 'Изучаем цвета!' },
+      fruits: { title: 'Фрукты', description: 'Учим названия фруктов!' },
+      shapes: { title: 'Фигуры', description: 'Знакомимся с фигурами!' },
     },
-    encouragementTitle: 'Unafanya vizuri sana!',
-    encouragementText:
-      'Kila jambo jipya unalojifunza linakufanya uwe bora zaidi!',
-    comingSoon: 'Shughuli hii itapatikana hivi karibuni!',
+    encouragementTitle: 'Молодец!',
+    encouragementText: 'Каждое новое слово — маленькая победа!',
+    comingSoon: 'Скоро здесь появится новый урок!',
   },
 };
 
@@ -436,55 +417,37 @@ export default function CategoriesScreen() {
   }
 
   function handleCategoryPress(categoryId: CategoryId) {
-    // MARY: Kiswahili Shapes lesson
-    if (
-      languageId === 'swahili' &&
-      validActivity === 'lessons' &&
-      categoryId === 'shapes'
-    ) {
-      router.push('/mary/swahili-shapes');
+    // Russian Alphabet (Cyrillic) lesson.
+    if (languageId === 'russian' && validActivity === 'lessons' && categoryId === 'alphabet') {
+      router.push('/mary/russian-alphabet');
       return;
     }
 
-    // MARY: Kiswahili Fruits lesson
-    if (
-      languageId === 'swahili' &&
-      validActivity === 'lessons' &&
-      categoryId === 'fruits'
-    ) {
-      router.push('/mary/swahili-fruits');
+    // Russian Animals lesson.
+    if (languageId === 'russian' && validActivity === 'lessons' && categoryId === 'animals') {
+      router.push('/mary/russian-animals');
       return;
     }
 
-    // MARY: Kiswahili Colors lesson
-    if (
-      languageId === 'swahili' &&
-      validActivity === 'lessons' &&
-      categoryId === 'colors'
-    ) {
-      router.push('/mary/swahili-colors');
+    // Russian Colors lesson.
+    if (languageId === 'russian' && validActivity === 'lessons' && categoryId === 'colors') {
+      router.push('/mary/russian-colors');
       return;
     }
 
-    // MARY: Kiswahili Animals lesson
-    if (
-      languageId === 'swahili' &&
-      validActivity === 'lessons' &&
-      categoryId === 'animals'
-    ) {
-      router.push('/mary/swahili-animals');
+    // Russian Fruits lesson.
+    if (languageId === 'russian' && validActivity === 'lessons' && categoryId === 'fruits') {
+      router.push('/mary/russian-fruits');
       return;
     }
 
-    // MARY: Kiswahili Alphabet lesson
-    if (
-      languageId === 'swahili' &&
-      validActivity === 'lessons' &&
-      categoryId === 'alphabet'
-    ) {
-      router.push('/mary/swahili-alphabet');
+    // Russian Shapes lesson
+    if (languageId === 'russian' && validActivity === 'lessons' && categoryId === 'shapes') {
+      router.push('/mary/russian-shapes');
       return;
     }
+
+    // Russian lessons and quizzes will be connected as they are built.
 
     // MARY: Mandarin Shapes Quiz
     if (
@@ -788,7 +751,7 @@ export default function CategoriesScreen() {
     }
 
     // Preserve Cindy's stories for English, French, Turkish, Spanish and Chinese.
-    if (validActivity === 'stories' && languageId !== 'swahili') {
+    if (validActivity === 'stories' && languageId !== 'russian') {
       router.push({
         pathname: storyRoutes[languageId][categoryId],
         params: {
@@ -800,7 +763,7 @@ export default function CategoriesScreen() {
       return;
     }
 
-    if (validActivity === 'games' && languageId !== 'swahili') {
+    if (validActivity === 'games' && languageId !== 'russian') {
       router.push({
         pathname: gameRoutes[languageId][categoryId],
         params: {
@@ -824,7 +787,7 @@ export default function CategoriesScreen() {
         return;
       }
 
-      if (languageId !== 'swahili') {
+      if (languageId !== 'russian') {
         router.push(lessonRoutes[languageId][categoryId]);
         return;
       }
@@ -842,7 +805,7 @@ export default function CategoriesScreen() {
         return;
       }
 
-      if (languageId !== 'swahili') {
+      if (languageId !== 'russian') {
         router.push(quizRoutes[languageId][categoryId]);
         return;
       }

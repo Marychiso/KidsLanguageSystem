@@ -10,72 +10,42 @@ import {
 import { router } from 'expo-router';
 import * as Speech from 'expo-speech';
 
-// Ten common colors with child-friendly Kiswahili example sentences.
-type SwahiliCard = {
-  word: string; english: string; hex: string;
-  note: string; example: string; exampleEnglish: string;
+// Ten beginner-friendly Russian shapes with matching symbols and example sentences.
+type RussianCard = {
+  word: string;
+  english: string;
+  emoji: string;
+  note: string;
+  transliteration: string;
+  example: string;
+  exampleEnglish: string;
 };
 
-const CARDS: SwahiliCard[] = [
-  { word: 'nyekundu', english: 'Red', hex: '#EF5350', note: 'Nyekundu means red.', example: 'Hii ni rangi nyekundu.', exampleEnglish: 'This is the color red.' },
-  { word: 'bluu', english: 'Blue', hex: '#4285F4', note: 'Bluu is the word for blue.', example: 'Hii ni rangi ya bluu.', exampleEnglish: 'This is the color blue.' },
-  { word: 'njano', english: 'Yellow', hex: '#F6D54A', note: 'Njano means yellow.', example: 'Hii ni rangi ya njano.', exampleEnglish: 'This is the color yellow.' },
-  { word: 'kijani', english: 'Green', hex: '#43B96C', note: 'Kijani means green.', example: 'Hii ni rangi ya kijani.', exampleEnglish: 'This is the color green.' },
-  { word: 'chungwa', english: 'Orange', hex: '#F59639', note: 'Rangi ya chungwa means orange.', example: 'Hii ni rangi ya chungwa.', exampleEnglish: 'This is the color orange.' },
-  { word: 'zambarau', english: 'Purple', hex: '#965ACF', note: 'Zambarau means purple.', example: 'Hii ni rangi ya zambarau.', exampleEnglish: 'This is the color purple.' },
-  { word: 'waridi', english: 'Pink', hex: '#F29BC5', note: 'Rangi ya waridi means pink.', example: 'Hii ni rangi ya waridi.', exampleEnglish: 'This is the color pink.' },
-  { word: 'nyeusi', english: 'Black', hex: '#292B33', note: 'Nyeusi means black.', example: 'Hii ni rangi nyeusi.', exampleEnglish: 'This is the color black.' },
-  { word: 'nyeupe', english: 'White', hex: '#FFFFFF', note: 'Nyeupe means white.', example: 'Hii ni rangi nyeupe.', exampleEnglish: 'This is the color white.' },
-  { word: 'kahawia', english: 'Brown', hex: '#94623E', note: 'Kahawia means brown.', example: 'Hii ni rangi ya kahawia.', exampleEnglish: 'This is the color brown.' },
+const CARDS: RussianCard[] = [
+  { word: 'круг', english: 'Circle', emoji: '●', note: 'A round shape with no corners.', transliteration: 'krug', example: 'У круга нет углов.', exampleEnglish: 'A circle has no corners.' },
+  { word: 'квадрат', english: 'Square', emoji: '■', note: 'A shape with four equal sides.', transliteration: 'kvadrat', example: 'У квадрата четыре стороны.', exampleEnglish: 'A square has four sides.' },
+  { word: 'треугольник', english: 'Triangle', emoji: '▲', note: 'A shape with three sides and three corners.', transliteration: 'treugolnik', example: 'У треугольника три угла.', exampleEnglish: 'A triangle has three corners.' },
+  { word: 'прямоугольник', english: 'Rectangle', emoji: '▭', note: 'A shape with four right angles.', transliteration: 'pryamougolnik', example: 'У прямоугольника четыре угла.', exampleEnglish: 'A rectangle has four corners.' },
+  { word: 'звезда', english: 'Star', emoji: '★', note: 'A shape with pointed tips.', transliteration: 'zvezda', example: 'Звезда яркая.', exampleEnglish: 'The star is bright.' },
+  { word: 'сердце', english: 'Heart', emoji: '♥', note: 'A shape often used to show love.', transliteration: 'serdtse', example: 'Сердце красное.', exampleEnglish: 'The heart is red.' },
+  { word: 'овал', english: 'Oval', emoji: '⬭', note: 'A stretched round shape, like an egg.', transliteration: 'oval', example: 'Овал похож на яйцо.', exampleEnglish: 'An oval looks like an egg.' },
+  { word: 'ромб', english: 'Rhombus', emoji: '◆', note: 'A shape with four equal sides, often shown like a diamond.', transliteration: 'romb', example: 'У ромба четыре стороны.', exampleEnglish: 'A rhombus has four sides.' },
+  { word: 'пятиугольник', english: 'Pentagon', emoji: '⬟', note: 'A shape with five sides.', transliteration: 'pyatiugolnik', example: 'У пятиугольника пять сторон.', exampleEnglish: 'A pentagon has five sides.' },
+  { word: 'шестиугольник', english: 'Hexagon', emoji: '⬢', note: 'A shape with six sides.', transliteration: 'shestiugolnik', example: 'У шестиугольника шесть сторон.', exampleEnglish: 'A hexagon has six sides.' },
 ];
 
 const PURPLE = '#6842AD';
 const DARK = '#302849';
 const BACKGROUND = '#F6F2FF';
 
-export default function SwahiliColorsLesson() {
+export default function RussianShapesLesson() {
   const [index, setIndex] = useState(0);
   const [soundOn, setSoundOn] = useState(true);
   const [finished, setFinished] = useState(false);
-  const [voiceId, setVoiceId] = useState<string | null>(null);
-  const [voiceLocale, setVoiceLocale] = useState('sw-TZ');
-  const [voiceReady, setVoiceReady] = useState(false);
-  const [voiceError, setVoiceError] = useState(false);
   const current = CARDS[index];
 
   const narrationId = useRef(0);
   const pauseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Prefer installed Swahili voices. When enumeration has none, ask the OS
-  // to speak sw-TZ directly instead of disabling the narration button.
-  useEffect(() => {
-    let mounted = true;
-    Speech.getAvailableVoicesAsync()
-      .then(voices => {
-        if (!mounted) return;
-        const swahili = voices.filter(v => /^sw(?:[-_]|$)/i.test(v.language));
-        const rank = (v: (typeof voices)[number]) => {
-          const lang = v.language.replace('_', '-').toLowerCase();
-          const region = lang === 'sw-ke' ? 3 : lang === 'sw-tz' ? 2 : 1;
-          const quality = v.quality === 'Enhanced' ? 1 : 0;
-          return region * 10 + quality;
-        };
-        swahili.sort((a, b) => rank(b) - rank(a));
-        const best = swahili[0];
-        if (best) {
-          setVoiceId(best.identifier);
-          setVoiceLocale(best.language);
-        } else {
-          setVoiceId(null);
-          setVoiceLocale('sw-TZ');
-        }
-        setVoiceReady(true);
-      })
-      .catch(() => {
-        if (mounted) { setVoiceId(null); setVoiceReady(true); }
-      });
-    return () => { mounted = false; };
-  }, []);
 
   function stopNarration() {
     narrationId.current += 1;
@@ -90,32 +60,22 @@ export default function SwahiliColorsLesson() {
     stopNarration();
     if (!soundOn || finished) return;
     const id = narrationId.current;
-    setVoiceError(false);
+    // Speak Russian words and sentences directly in Russian.
     Speech.speak(current.word, {
-      language: voiceLocale,
-      ...(voiceId ? { voice: voiceId } : {}),
-      rate: 0.78,
-      pitch: 1,
-      onError: () => { if (id === narrationId.current) setVoiceError(true); },
+      language: 'ru-RU', rate: 0.72, pitch: 1,
       onDone: () => {
         if (id !== narrationId.current) return;
         pauseTimer.current = setTimeout(() => {
           pauseTimer.current = null;
           if (id !== narrationId.current) return;
-          Speech.speak(current.example, {
-            language: voiceLocale,
-            ...(voiceId ? { voice: voiceId } : {}),
-            rate: 0.82,
-            pitch: 1,
-            onError: () => { if (id === narrationId.current) setVoiceError(true); },
-          });
+          Speech.speak(current.example, { language: 'ru-RU', rate: 0.77, pitch: 1 });
         }, 850);
       },
     });
   }
 
   useEffect(() => {
-    if (finished || !soundOn || !voiceReady) {
+    if (finished || !soundOn) {
       stopNarration();
       return;
     }
@@ -124,12 +84,12 @@ export default function SwahiliColorsLesson() {
       clearTimeout(timer);
       stopNarration();
     };
-  }, [index, soundOn, finished, voiceId, voiceLocale]);
+  }, [index, soundOn, finished]);
 
   function goBack() {
     stopNarration();
     if (router.canGoBack()) router.back();
-    else router.replace({ pathname: '/mary/categories', params: { language: 'swahili', activity: 'lessons' } });
+    else router.replace({ pathname: '/mary/categories', params: { language: 'russian', activity: 'lessons' } });
   }
 
   function next() {
@@ -164,15 +124,15 @@ export default function SwahiliColorsLesson() {
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.eyebrow}>KISWAHILI • SWAHILI</Text>
-        <Text style={styles.heading}>Rangi za Kiswahili 🎨</Text>
-        <Text style={styles.subtitle}>Colors • Discover a rainbow of Kiswahili words!</Text>
+        <Text style={styles.eyebrow}>РУССКИЙ • RUSSIAN</Text>
+        <Text style={styles.heading}>Фигуры 🔺</Text>
+        <Text style={styles.subtitle}>Russian Shapes • Learn 10 fun shapes!</Text>
 
         {finished ? (
           <View style={styles.card}>
             <Text style={styles.celebration}>🏆🎉🌟</Text>
-            <Text style={styles.word}>Hongera!</Text>
-            <Text style={styles.english}>Amazing! You learned {CARDS.length} color names in Kiswahili.</Text>
+            <Text style={styles.word}>Молодец!</Text>
+            <Text style={styles.english}>Amazing! You learned all {CARDS.length} shapes!</Text>
             <TouchableOpacity accessibilityRole="button" style={styles.primaryButton} onPress={replay}>
               <Text style={styles.primaryText}>🔁 Learn Again</Text>
             </TouchableOpacity>
@@ -191,34 +151,24 @@ export default function SwahiliColorsLesson() {
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.kind}>🎨 COLOR OF THE DAY</Text>
+              <Text style={styles.kind}>{'🔷 SHAPE EXPLORER'}</Text>
               <View style={styles.characterCircle}>
-                <View style={[styles.colorSwatch, { backgroundColor: current.hex }]} accessibilityLabel={`${current.english} color swatch`} />
+                <Text accessibilityLabel={`${current.english} shape`} style={styles.shapeSymbol}>
+                  {current.emoji}
+                </Text>
               </View>
-              <Text style={styles.pinyin}>{current.word}</Text>
-              <Text style={styles.word}>{current.english}</Text>
+              <Text style={styles.letterHint}>{current.transliteration}</Text>
+              <Text style={styles.word}>{current.word}</Text>
+              <Text style={styles.english}>{current.english}</Text>
               <Text style={styles.note}>{current.note}</Text>
               <View style={styles.exampleBox}>
-                <Text style={styles.exampleTitle}>Listen to a sentence</Text>
-                <Text style={styles.exampleHanzi}>{current.example}</Text>
-                
+                <Text style={styles.exampleTitle}>Try this example</Text>
+                <Text style={styles.exampleRussian}>{current.example}</Text>
                 <Text style={styles.exampleEnglish}>{current.exampleEnglish}</Text>
               </View>
               <TouchableOpacity accessibilityRole="button" style={styles.listenButton} onPress={speakCurrent}>
-                <Text style={styles.listenText}>🔊 Hear Kiswahili</Text>
+                <Text style={styles.listenText}>🔊 Hear Russian</Text>
               </TouchableOpacity>
-              <Text style={styles.voiceLanguage}>
-                {voiceReady
-                  ? voiceId
-                    ? `Swahili voice: ${voiceLocale}`
-                    : 'Swahili pronunciation requested from device speech engine'
-                  : 'Preparing narration…'}
-              </Text>
-              {voiceError && (
-                <Text style={styles.voiceNotice}>
-                  Speech playback failed on this device. Try tapping Hear Kiswahili again.
-                </Text>
-              )}
             </View>
             <View style={styles.navigation}>
               <TouchableOpacity accessibilityRole="button" disabled={index === 0}
@@ -251,17 +201,17 @@ const styles = StyleSheet.create({
   fill: { backgroundColor: '#8C71D9', height: '100%', borderRadius: 12 },
   card: { backgroundColor: '#FFFFFF', borderRadius: 30, paddingHorizontal: 22, paddingVertical: 28, alignItems: 'center', shadowColor: '#9276CA', shadowOpacity: 0.11, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
   kind: { fontSize: 12, fontWeight: '900', color: PURPLE, letterSpacing: 1.5 },
-  characterCircle: { minHeight: 132, minWidth: 132, paddingHorizontal: 10, borderRadius: 34, justifyContent: 'center', alignItems: 'center', backgroundColor: '#E9DDFF', marginTop: 16 },
-  colorSwatch: { width: 100, height: 100, borderRadius: 28, borderWidth: 2, borderColor: '#B7A8CE' },
-  pinyin: { fontSize: 31, color: DARK, fontWeight: '800', marginTop: 12, textAlign: 'center' },
+  characterCircle: { minHeight: 138, minWidth: 138, padding: 18, borderRadius: 34, justifyContent: 'center', alignItems: 'center', backgroundColor: '#E9DDFF', marginTop: 16 },
+  shapeSymbol: { fontSize: 85, color: PURPLE, textAlign: 'center' },
+  letterHint: { fontSize: 23, color: DARK, fontWeight: '800', marginTop: 12 },
+  emoji: { fontSize: 56, marginTop: 14 },
   celebration: { fontSize: 60, marginVertical: 24 },
   word: { fontSize: 27, color: DARK, fontWeight: '900', textAlign: 'center', marginTop: 4 },
   english: { fontSize: 17, color: '#7C728E', textAlign: 'center', marginTop: 7 },
   note: { textAlign: 'center', color: '#655B76', fontSize: 14, marginTop: 12, lineHeight: 21 },
   exampleBox: { backgroundColor: '#F6F2FF', borderRadius: 20, paddingHorizontal: 20, paddingVertical: 16, alignItems: 'center', width: '100%', marginTop: 18 },
   exampleTitle: { color: PURPLE, fontWeight: '800', fontSize: 12 },
-  exampleHanzi: { fontSize: 26, color: DARK, fontWeight: '900', marginTop: 6 },
-  examplePinyin: { fontSize: 19, color: PURPLE, fontWeight: '700', marginTop: 4 },
+  exampleRussian: { fontSize: 24, color: DARK, fontWeight: '900', marginTop: 6 },
   exampleEnglish: { fontSize: 13, color: '#7C728E', marginTop: 4 },
   listenButton: { backgroundColor: '#E8F4FF', paddingHorizontal: 25, paddingVertical: 15, borderRadius: 20, marginTop: 24 },
   listenText: { color: '#3064B0', fontWeight: '800', fontSize: 17 },
@@ -272,8 +222,4 @@ const styles = StyleSheet.create({
   secondaryButton: { backgroundColor: '#E9DFFB', paddingVertical: 17, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', marginTop: 14 },
   secondaryText: { color: PURPLE, fontWeight: '800', fontSize: 16 },
   disabled: { opacity: 0.4 },
-  voiceNoticeBox: { backgroundColor: '#FFF5E7', padding: 14, borderRadius: 16, marginTop: 16, width: '100%' },
-  voiceNotice: { fontSize: 14, color: '#76512E', fontWeight: '700', textAlign: 'center', marginTop: 12 },
-  voiceHelp: { fontSize: 13, color: '#76512E', lineHeight: 19, textAlign: 'center', marginTop: 6 },
-  voiceLanguage: { fontSize: 12, color: '#6E6682', marginTop: 10 },
 });
