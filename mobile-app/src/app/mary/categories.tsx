@@ -447,7 +447,68 @@ export default function CategoriesScreen() {
       return;
     }
 
-    // Russian lessons and quizzes will be connected as they are built.
+    // Russian lessons and quizzes will be 
+    // connected as they are built.
+
+
+    // MARY: Russian Alphabet Quiz
+    if (
+      languageId === 'russian' &&
+      validActivity === 'quizzes' &&
+      categoryId === 'alphabet'
+    ) {
+      router.push('/mary/russian-alphabet-quiz');
+      return;
+    }
+
+    if (
+  languageId === 'russian' &&
+  validActivity === 'quizzes' &&
+  categoryId === 'alphabet'
+) {
+  router.push('/mary/russian-alphabet-quiz');
+  return;
+}
+
+// Russian Animals Quiz
+if (
+  languageId === 'russian' &&
+  validActivity === 'quizzes' &&
+  categoryId === 'animals'
+) {
+  router.push('/mary/russian-animals-quiz');
+  return;
+}
+
+// Russian Colors Quiz
+if (
+  languageId === 'russian' &&
+  validActivity === 'quizzes' &&
+  categoryId === 'colors'
+) {
+  router.push('/mary/russian-colors-quiz');
+  return;
+}
+
+// MARY: Russian Fruits Quiz
+if (
+  languageId === 'russian' &&
+  validActivity === 'quizzes' &&
+  categoryId === 'fruits'
+) {
+  router.push('/mary/russian-fruits-quiz');
+  return;
+}
+
+// MARY: Russian Shapes Quiz
+if (
+  languageId === 'russian' &&
+  validActivity === 'quizzes' &&
+  categoryId === 'shapes'
+) {
+  router.push('/mary/russian-shapes-quiz');
+  return;
+}
 
     // MARY: Mandarin Shapes Quiz
     if (
