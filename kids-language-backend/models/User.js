@@ -1,20 +1,51 @@
-const mongoose = require("mongoose"); //import mongoose package
+const mongoose = require("mongoose");
 
-const userSchema = new mongoose.Schema({ //outline the user fields and rules
-  username: {
-    type: String,
-    required: true,
-    unique: true
+const userSchema = new mongoose.Schema(
+  {
+    username: {
+      type: String,
+      required: true,
+      unique: true,
+    },
+
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+    },
+
+    passwordHash: {
+      type: String,
+      required: true,
+      select: false,
+      match: /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/,
+    },
+
+    // Hide old passwords until we convert them into hashes.
+    password: {
+      type: String,
+      select: false,
+    },
   },
-  email: {
-    type: String,
-    required: true,
-    unique: true
-  },
-  password: {
-    type: String,
-    required: true
+  {
+    timestamps: true,
   }
-}, { timestamps: true });
+);
 
-module.exports = mongoose.model("User", userSchema); //turn schema into model and export
+userSchema.pre("save", function () {
+  if (this.isModified("password") && this.password !== undefined) {
+    throw new Error("Store a passwordHash, not a plain-text password.");
+  }
+});
+
+userSchema.set("toJSON", {
+  transform(_document, result) {
+    delete result.password;
+    delete result.passwordHash;
+    delete result.__v;
+
+    return result;
+  },
+});
+
+module.exports = mongoose.model("User", userSchema);
