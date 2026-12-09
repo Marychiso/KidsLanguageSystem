@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -257,6 +258,7 @@ function HidingSpot({
 }
 
 export default function SpanishAnimalGame() {
+  const gameCompletion = useGameCompletion('ES', 'Animals');
   const dog = useAudioPlayer(
     require('../../../../../assets/sounds/dog.mp3')
   );
@@ -507,6 +509,15 @@ export default function SpanishAnimalGame() {
   );
 
   function startGame() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => startGame());
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     const nextTargets = makeTargets();
 
     setTargets(nextTargets);
@@ -617,6 +628,14 @@ export default function SpanishAnimalGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => openGames());
+        return;
+      }
+    }
+
     void stopAudio();
 
     router.replace({
@@ -629,6 +648,14 @@ export default function SpanishAnimalGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     if (router.canGoBack()) {
       void stopAudio();
       router.back();
@@ -879,6 +906,7 @@ export default function SpanishAnimalGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -479,6 +480,7 @@ export default function RussianFruitStory() {
   const { width } = useWindowDimensions();
   const compact = width < 420;
 
+  const storyCompletion = useStoryCompletion('russian', 'fruits');
   const [page, setPage] = useState(0);
   const [speaking, setSpeaking] = useState(false);
   const [message, setMessage] = useState('');
@@ -716,6 +718,7 @@ export default function RussianFruitStory() {
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -830,7 +833,7 @@ export default function RussianFruitStory() {
               accessibilityRole="button"
               onPress={
                 page === pages.length - 1
-                  ? leaveStory
+                  ? () => { void storyCompletion.finish(() => { readFollowingPages.current = false; return stopReading(); }); }
                   : () => changePage(page + 1)
               }
               style={({ pressed }) => [

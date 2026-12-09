@@ -1,26 +1,31 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Alert,
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import {
+  Stack,
+  router,
+  useLocalSearchParams,
+  type Href,
+} from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LearningColors as C } from '@/constants/learning-theme';
+import {
+  getStories,
+  type MobileStory,
+  type StoryCategory,
+  type StoryLanguage,
+} from '@/services/stories';
 
-type CategoryId = 'alphabet' | 'animals' | 'colors' | 'fruits' | 'shapes';
+type CategoryId = StoryCategory;
+type LanguageId = StoryLanguage;
 type ActivityId = 'lessons' | 'quizzes' | 'stories' | 'games';
-type LanguageId =
-  | 'english'
-  | 'french'
-  | 'turkish'
-  | 'spanish'
-  | 'chinese'
-  | 'russian';
 
 type Translation = {
   activities: Record<ActivityId, string>;
@@ -32,7 +37,6 @@ type Translation = {
   categories: Record<CategoryId, { title: string; description: string }>;
   encouragementTitle: string;
   encouragementText: string;
-  comingSoon: string;
 };
 
 const translations: Record<LanguageId, Translation> = {
@@ -43,7 +47,7 @@ const translations: Record<LanguageId, Translation> = {
       stories: 'Stories',
       games: 'Games',
     },
-    greeting: 'Hello, Little Explorer! 🌟',
+    greeting: 'Hello, Little Explorer!',
     question: 'What would you like to explore today?',
     sectionTitle: 'Choose Your Favorite Topic!',
     back: 'Go Back',
@@ -58,9 +62,7 @@ const translations: Record<LanguageId, Translation> = {
     encouragementTitle: "You're Doing Amazing!",
     encouragementText:
       'Every new thing you learn makes you a language superstar!',
-    comingSoon: 'This activity is coming soon!',
   },
-
   french: {
     activities: {
       lessons: 'Leçons',
@@ -68,16 +70,13 @@ const translations: Record<LanguageId, Translation> = {
       stories: 'Histoires',
       games: 'Jeux',
     },
-    greeting: 'Bonjour, petit explorateur ! 🌟',
+    greeting: 'Bonjour, petit explorateur !',
     question: "Qu'aimerais-tu découvrir aujourd'hui ?",
     sectionTitle: 'Choisis ton sujet préféré !',
     back: 'Retour',
     explore: 'Explorer',
     categories: {
-      alphabet: {
-        title: 'Alphabet',
-        description: "Apprends l'alphabet !",
-      },
+      alphabet: { title: 'Alphabet', description: "Apprends l'alphabet !" },
       animals: { title: 'Animaux', description: 'Découvre les animaux !' },
       colors: { title: 'Couleurs', description: 'Explore les couleurs !' },
       fruits: { title: 'Fruits', description: 'Découvre les fruits !' },
@@ -86,9 +85,7 @@ const translations: Record<LanguageId, Translation> = {
     encouragementTitle: 'Bravo, petite star !',
     encouragementText:
       'Chaque jour, tu apprends quelque chose de nouveau !',
-    comingSoon: 'Cette activité arrive bientôt !',
   },
-
   turkish: {
     activities: {
       lessons: 'Dersler',
@@ -96,33 +93,21 @@ const translations: Record<LanguageId, Translation> = {
       stories: 'Hikâyeler',
       games: 'Oyunlar',
     },
-    greeting: 'Merhaba, küçük kâşif! 🌟',
+    greeting: 'Merhaba, küçük kâşif!',
     question: 'Bugün ne keşfetmek istersin?',
     sectionTitle: 'En sevdiğin konuyu seç!',
     back: 'Geri Dön',
     explore: 'Keşfet',
     categories: {
       alphabet: { title: 'Alfabe', description: 'Alfabeyi öğren!' },
-      animals: {
-        title: 'Hayvanlar',
-        description: 'Hayvan dostlarını tanı!',
-      },
+      animals: { title: 'Hayvanlar', description: 'Hayvan dostlarını tanı!' },
       colors: { title: 'Renkler', description: 'Renkleri keşfet!' },
-      fruits: {
-        title: 'Meyveler',
-        description: 'Lezzetli meyveleri tanı!',
-      },
-      shapes: {
-        title: 'Şekiller',
-        description: 'Harika şekilleri öğren!',
-      },
+      fruits: { title: 'Meyveler', description: 'Lezzetli meyveleri tanı!' },
+      shapes: { title: 'Şekiller', description: 'Harika şekilleri öğren!' },
     },
     encouragementTitle: 'Harika gidiyorsun!',
-    encouragementText:
-      'Öğrendiğin her yeni şey seni daha da geliştirir!',
-    comingSoon: 'Bu etkinlik yakında hazır olacak!',
+    encouragementText: 'Öğrendiğin her yeni şey seni daha da geliştirir!',
   },
-
   spanish: {
     activities: {
       lessons: 'Lecciones',
@@ -130,39 +115,22 @@ const translations: Record<LanguageId, Translation> = {
       stories: 'Cuentos',
       games: 'Juegos',
     },
-    greeting: '¡Hola, pequeño explorador! 🌟',
+    greeting: '¡Hola, pequeño explorador!',
     question: '¿Qué te gustaría explorar hoy?',
     sectionTitle: '¡Elige tu tema favorito!',
     back: 'Volver',
     explore: 'Explorar',
     categories: {
-      alphabet: {
-        title: 'Alfabeto',
-        description: '¡Aprende el alfabeto!',
-      },
-      animals: {
-        title: 'Animales',
-        description: '¡Conoce a los animales!',
-      },
-      colors: {
-        title: 'Colores',
-        description: '¡Explora los colores!',
-      },
-      fruits: {
-        title: 'Frutas',
-        description: '¡Descubre frutas deliciosas!',
-      },
-      shapes: {
-        title: 'Formas',
-        description: '¡Descubre las formas!',
-      },
+      alphabet: { title: 'Alfabeto', description: '¡Aprende el alfabeto!' },
+      animals: { title: 'Animales', description: '¡Conoce a los animales!' },
+      colors: { title: 'Colores', description: '¡Explora los colores!' },
+      fruits: { title: 'Frutas', description: '¡Descubre frutas deliciosas!' },
+      shapes: { title: 'Formas', description: '¡Descubre las formas!' },
     },
     encouragementTitle: '¡Lo estás haciendo genial!',
     encouragementText:
       '¡Cada cosa nueva que aprendes te convierte en una estrella!',
-    comingSoon: '¡Esta actividad estará disponible pronto!',
   },
-
   chinese: {
     activities: {
       lessons: '课程',
@@ -170,7 +138,7 @@ const translations: Record<LanguageId, Translation> = {
       stories: '故事',
       games: '游戏',
     },
-    greeting: '你好，小小探险家！🌟',
+    greeting: '你好，小小探险家！',
     question: '今天你想探索什么？',
     sectionTitle: '选择你最喜欢的主题！',
     back: '返回',
@@ -184,14 +152,15 @@ const translations: Record<LanguageId, Translation> = {
     },
     encouragementTitle: '你真棒！',
     encouragementText: '每天学习一点新知识，你就会越来越厉害！',
-    comingSoon: '这个活动即将推出！',
   },
-
   russian: {
     activities: {
-      lessons: 'Уроки', quizzes: 'Викторины', stories: 'Истории', games: 'Игры',
+      lessons: 'Уроки',
+      quizzes: 'Викторины',
+      stories: 'Истории',
+      games: 'Игры',
     },
-    greeting: 'Привет, маленький исследователь! 🌟',
+    greeting: 'Привет, маленький исследователь!',
     question: 'Что ты хочешь изучить сегодня?',
     sectionTitle: 'Выбери любимую тему!',
     back: 'Назад',
@@ -205,7 +174,6 @@ const translations: Record<LanguageId, Translation> = {
     },
     encouragementTitle: 'Молодец!',
     encouragementText: 'Каждое новое слово — маленькая победа!',
-    comingSoon: 'Скоро здесь появится новый урок!',
   },
 };
 
@@ -222,147 +190,22 @@ const categories: {
   { id: 'shapes', emoji: '🔺', color: '#E8DFFF', englishName: 'Shapes' },
 ];
 
-// Mary's existing lesson destinations.
-const lessonRoutes = {
-  french: {
-    alphabet: '/mary/french-alphabet',
-    animals: '/mary/french-animals',
-    colors: '/mary/french-colors',
-    fruits: '/mary/french-fruits',
-    shapes: '/mary/french-shapes',
-  },
-  turkish: {
-    alphabet: '/mary/turkish-alphabet',
-    animals: '/mary/turkish-animals',
-    colors: '/mary/turkish-colors',
-    fruits: '/mary/turkish-fruits',
-    shapes: '/mary/turkish-shapes',
-  },
-  spanish: {
-    alphabet: '/mary/spanish-alphabet',
-    animals: '/mary/spanish-animals',
-    colors: '/mary/spanish-colors',
-    fruits: '/mary/spanish-fruits',
-    shapes: '/mary/spanish-shapes',
-  },
-  chinese: {
-    alphabet: '/mary/chinese-alphabet',
-    animals: '/mary/chinese-animals',
-    colors: '/mary/chinese-colors',
-    fruits: '/mary/chinese-fruits',
-    shapes: '/mary/chinese-shapes',
-  },
-} as const;
+const gameNames: Record<CategoryId, string> = {
+  alphabet: 'alphabet',
+  animals: 'animal',
+  colors: 'colors',
+  fruits: 'fruit',
+  shapes: 'shapes',
+};
 
-// Mary's existing quiz destinations.
-const quizRoutes = {
-  french: {
-    alphabet: '/mary/french-alphabet-quiz',
-    animals: '/mary/french-animals-quiz',
-    colors: '/mary/french-colors-quiz',
-    fruits: '/mary/french-fruits-quiz',
-    shapes: '/mary/french-shapes-quiz',
-  },
-  turkish: {
-    alphabet: '/mary/turkish-alphabet-quiz',
-    animals: '/mary/turkish-animals-quiz',
-    colors: '/mary/turkish-colors-quiz',
-    fruits: '/mary/turkish-fruits-quiz',
-    shapes: '/mary/turkish-shapes-quiz',
-  },
-  spanish: {
-    alphabet: '/mary/spanish-alphabet-quiz',
-    animals: '/mary/spanish-animals-quiz',
-    colors: '/mary/spanish-colors-quiz',
-    fruits: '/mary/spanish-fruits-quiz',
-    shapes: '/mary/spanish-shapes-quiz',
-  },
-  chinese: {
-    alphabet: '/mary/chinese-alphabet-quiz',
-    animals: '/mary/chinese-animals-quiz',
-    colors: '/mary/chinese-colors-quiz',
-    fruits: '/mary/chinese-fruits-quiz',
-    shapes: '/mary/chinese-shapes-quiz',
-  },
-} as const;
-
-// Cindy's story destinations.
-const storyRoutes = {
-  english: {
-    alphabet: '/cindy/alphabet-story',
-    animals: '/cindy/animal-story',
-    colors: '/cindy/color-story',
-    fruits: '/cindy/fruit-story',
-    shapes: '/cindy/shapes-story',
-  },
-  french: {
-    alphabet: '/cindy/french-alphabet-story',
-    animals: '/cindy/french-animal-story',
-    colors: '/cindy/french-colors-story',
-    fruits: '/cindy/french-fruit-story',
-    shapes: '/cindy/french-shapes-story',
-  },
-  turkish: {
-    alphabet: '/cindy/turkish-alphabet-story',
-    animals: '/cindy/turkish-animal-story',
-    colors: '/cindy/turkish-colors-story',
-    fruits: '/cindy/turkish-fruit-story',
-    shapes: '/cindy/turkish-shapes-story',
-  },
-  spanish: {
-    alphabet: '/cindy/spanish-alphabet-story',
-    animals: '/cindy/spanish-animal-story',
-    colors: '/cindy/spanish-colors-story',
-    fruits: '/cindy/spanish-fruit-story',
-    shapes: '/cindy/spanish-shapes-story',
-  },
-  chinese: {
-    alphabet: '/cindy/chinese-alphabet-story',
-    animals: '/cindy/chinese-animal-story',
-    colors: '/cindy/chinese-colors-story',
-    fruits: '/cindy/chinese-fruit-story',
-    shapes: '/cindy/chinese-shapes-story',
-  },
-} as const;
-
-// Cindy's game destinations.
-const gameRoutes = {
-  english: {
-    alphabet: '/cindy/alphabet-game',
-    animals: '/cindy/animal-game',
-    colors: '/cindy/colors-game',
-    fruits: '/cindy/fruit-game',
-    shapes: '/cindy/shapes-game',
-  },
-  french: {
-    alphabet: '/cindy/french-alphabet-game',
-    animals: '/cindy/french-animal-game',
-    colors: '/cindy/french-colors-game',
-    fruits: '/cindy/french-fruit-game',
-    shapes: '/cindy/french-shapes-game',
-  },
-  turkish: {
-    alphabet: '/cindy/turkish-alphabet-game',
-    animals: '/cindy/turkish-animal-game',
-    colors: '/cindy/turkish-colors-game',
-    fruits: '/cindy/turkish-fruit-game',
-    shapes: '/cindy/turkish-shapes-game',
-  },
-  spanish: {
-    alphabet: '/cindy/spanish-alphabet-game',
-    animals: '/cindy/spanish-animal-game',
-    colors: '/cindy/spanish-colors-game',
-    fruits: '/cindy/spanish-fruit-game',
-    shapes: '/cindy/spanish-shapes-game',
-  },
-  chinese: {
-    alphabet: '/cindy/chinese-alphabet-game',
-    animals: '/cindy/chinese-animal-game',
-    colors: '/cindy/chinese-colors-game',
-    fruits: '/cindy/chinese-fruit-game',
-    shapes: '/cindy/chinese-shapes-game',
-  },
-} as const;
+const languageNames: Record<LanguageId, string> = {
+  english: 'English',
+  french: 'French',
+  turkish: 'Turkish',
+  spanish: 'Spanish',
+  chinese: 'Chinese',
+  russian: 'Russian',
+};
 
 function firstParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -380,6 +223,13 @@ function isActivity(value: string): value is ActivityId {
     value === 'games'
   );
 }
+
+type StoryState = {
+  language: LanguageId;
+  status: 'loading' | 'ready' | 'error';
+  items: MobileStory[];
+  message: string;
+};
 
 export default function CategoriesScreen() {
   const params = useLocalSearchParams<{
@@ -399,13 +249,93 @@ export default function CategoriesScreen() {
     ? requestedLanguage
     : 'english';
 
-  const validActivity: ActivityId = isActivity(requestedActivity)
+  const activity: ActivityId = isActivity(requestedActivity)
     ? requestedActivity
     : 'lessons';
 
   const t = translations[languageId];
+  const isStories = activity === 'stories';
+
+  const [retry, setRetry] = useState(0);
+  const [storyState, setStoryState] = useState<StoryState>({
+    language: languageId,
+    status: 'loading',
+    items: [],
+    message: '',
+  });
+
+  const [selection, setSelection] = useState<{
+    language: LanguageId;
+    category: CategoryId;
+  } | null>(null);
+
+  useEffect(() => {
+    setSelection(null);
+    if (!isStories) return;
+
+    let active = true;
+
+    setStoryState({
+      language: languageId,
+      status: 'loading',
+      items: [],
+      message: '',
+    });
+
+    getStories(languageId)
+      .then((items) => {
+        if (!active) return;
+
+        setStoryState({
+          language: languageId,
+          status: 'ready',
+          items,
+          message: '',
+        });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+
+        setStoryState({
+          language: languageId,
+          status: 'error',
+          items: [],
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Unable to load stories. Please try again.',
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isStories, languageId, retry]);
+
+  const currentState =
+    storyState.language === languageId ? storyState : null;
+
+  const storiesReady = currentState?.status === 'ready';
+  const storiesLoading = !currentState || currentState.status === 'loading';
+  const stories = currentState?.status === 'ready' ? currentState.items : [];
+
+  const showStoryStatus =
+    isStories &&
+    (storiesLoading ||
+      currentState?.status === 'error' ||
+      (storiesReady && stories.length === 0));
+
+  const selectedStories =
+    selection?.language === languageId
+      ? stories.filter((story) => story.category === selection.category)
+      : [];
 
   function handleBack() {
+    if (selection) {
+      setSelection(null);
+      return;
+    }
+
     if (router.canGoBack()) {
       router.back();
     } else {
@@ -416,463 +346,65 @@ export default function CategoriesScreen() {
     }
   }
 
+  function openStory(story: MobileStory) {
+    router.push({
+      pathname: story.route,
+      params: {
+        storyId: story.id,
+        language: story.language,
+        category: story.category,
+        activity: 'stories',
+      },
+    });
+  }
+
   function handleCategoryPress(categoryId: CategoryId) {
-    // Russian Alphabet (Cyrillic) lesson.
-    if (languageId === 'russian' && validActivity === 'lessons' && categoryId === 'alphabet') {
-      router.push('/mary/russian-alphabet');
+    if (isStories) {
+      if (!storiesReady) return;
+
+      const matches = stories.filter(
+        (story) => story.category === categoryId
+      );
+
+      if (matches.length === 1) {
+        openStory(matches[0]);
+      } else if (matches.length > 1) {
+        setSelection({ language: languageId, category: categoryId });
+      }
+
       return;
     }
 
-    // Russian Animals lesson.
-    if (languageId === 'russian' && validActivity === 'lessons' && categoryId === 'animals') {
-      router.push('/mary/russian-animals');
-      return;
-    }
+    if (activity === 'games') {
+      const prefix = languageId === 'english' ? '' : `${languageId}-`;
 
-    // Russian Colors lesson.
-    if (languageId === 'russian' && validActivity === 'lessons' && categoryId === 'colors') {
-      router.push('/mary/russian-colors');
-      return;
-    }
-
-    // Russian Fruits lesson.
-    if (languageId === 'russian' && validActivity === 'lessons' && categoryId === 'fruits') {
-      router.push('/mary/russian-fruits');
-      return;
-    }
-
-    // Russian Shapes lesson
-    if (languageId === 'russian' && validActivity === 'lessons' && categoryId === 'shapes') {
-      router.push('/mary/russian-shapes');
-      return;
-    }
-
-    // Russian lessons and quizzes will be 
-    // connected as they are built.
-
-
-    // MARY: Russian Alphabet Quiz
-    if (
-      languageId === 'russian' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'alphabet'
-    ) {
-      router.push('/mary/russian-alphabet-quiz');
-      return;
-    }
-
-    if (
-  languageId === 'russian' &&
-  validActivity === 'quizzes' &&
-  categoryId === 'alphabet'
-) {
-  router.push('/mary/russian-alphabet-quiz');
-  return;
-}
-
-// Russian Animals Quiz
-if (
-  languageId === 'russian' &&
-  validActivity === 'quizzes' &&
-  categoryId === 'animals'
-) {
-  router.push('/mary/russian-animals-quiz');
-  return;
-}
-
-// Russian Colors Quiz
-if (
-  languageId === 'russian' &&
-  validActivity === 'quizzes' &&
-  categoryId === 'colors'
-) {
-  router.push('/mary/russian-colors-quiz');
-  return;
-}
-
-// MARY: Russian Fruits Quiz
-if (
-  languageId === 'russian' &&
-  validActivity === 'quizzes' &&
-  categoryId === 'fruits'
-) {
-  router.push('/mary/russian-fruits-quiz');
-  return;
-}
-
-// MARY: Russian Shapes Quiz
-if (
-  languageId === 'russian' &&
-  validActivity === 'quizzes' &&
-  categoryId === 'shapes'
-) {
-  router.push('/mary/russian-shapes-quiz');
-  return;
-}
-
-    // MARY: Mandarin Shapes Quiz
-    if (
-      languageId === 'chinese' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'shapes'
-    ) {
-      router.push('/mary/chinese-shapes-quiz');
-      return;
-    }
-
-    // MARY: Mandarin Fruits Quiz
-    if (
-      languageId === 'chinese' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'fruits'
-    ) {
-      router.push('/mary/chinese-fruits-quiz');
-      return;
-    }
-
-    // MARY: Mandarin Colors Quiz
-    if (
-      languageId === 'chinese' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'colors'
-    ) {
-      router.push('/mary/chinese-colors-quiz');
-      return;
-    }
-
-    // MARY: Mandarin Animals Quiz
-    if (
-      languageId === 'chinese' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'animals'
-    ) {
-      router.push('/mary/chinese-animals-quiz');
-      return;
-    }
-
-    // MARY: Mandarin Pinyin & Tones Quiz
-    if (
-      languageId === 'chinese' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'alphabet'
-    ) {
-      router.push('/mary/chinese-alphabet-quiz');
-      return;
-    }
-
-
-    // MARY: Mandarin Shapes Lesson
-    if (
-      languageId === 'chinese' &&
-      validActivity === 'lessons' &&
-      categoryId === 'shapes'
-    ) {
-      router.push('/mary/chinese-shapes');
-      return;
-    }
-
-    // MARY: Mandarin Fruits Lesson
-    if (
-      languageId === 'chinese' &&
-      validActivity === 'lessons' &&
-      categoryId === 'fruits'
-    ) {
-      router.push('/mary/chinese-fruits');
-      return;
-    }
-
-    // MARY: Mandarin Colors Lesson
-    if (
-      languageId === 'chinese' &&
-      validActivity === 'lessons' &&
-      categoryId === 'colors'
-    ) {
-      router.push('/mary/chinese-colors');
-      return;
-    }
-
-    // MARY: Mandarin Animals Lesson
-    if (
-      languageId === 'chinese' &&
-      validActivity === 'lessons' &&
-      categoryId === 'animals'
-    ) {
-      router.push('/mary/chinese-animals');
-      return;
-    }
-
-    // MARY: Mandarin Pinyin and Tones (Alphabet category)
-    if (
-      languageId === 'chinese' &&
-      validActivity === 'lessons' &&
-      categoryId === 'alphabet'
-    ) {
-      router.push('/mary/chinese-alphabet');
-      return;
-    }
-
-    // MARY: Spanish Shapes Quiz
-    if (
-      languageId === 'spanish' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'shapes'
-    ) {
-      router.push('/mary/spanish-shapes-quiz');
-      return;
-    }
-
-    // MARY: Spanish Fruits Quiz
-    if (
-      languageId === 'spanish' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'fruits'
-    ) {
-      router.push('/mary/spanish-fruits-quiz');
-      return;
-    }
-
-    // MARY: Spanish Colors Quiz
-    if (
-      languageId === 'spanish' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'colors'
-    ) {
-      router.push('/mary/spanish-colors-quiz');
-      return;
-    }
-
-    // MARY: Spanish Animals Quiz
-    if (
-      languageId === 'spanish' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'animals'
-    ) {
-      router.push('/mary/spanish-animals-quiz');
-      return;
-    }
-
-    // MARY: Spanish Alphabet Quiz
-    if (
-      languageId === 'spanish' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'alphabet'
-    ) {
-      router.push('/mary/spanish-alphabet-quiz');
-      return;
-    }
-
-    // MARY: Spanish Colors Lesson
-    if (
-      languageId === 'spanish' &&
-      validActivity === 'lessons' &&
-      categoryId === 'colors'
-    ) {
-      router.push('/mary/spanish-colors');
-      return;
-    }
-
-    // MARY: Spanish Animals Lesson
-    if (
-      languageId === 'spanish' &&
-      validActivity === 'lessons' &&
-      categoryId === 'animals'
-    ) {
-      router.push('/mary/spanish-animals');
-      return;
-    }
-
-    // MARY: Spanish Shapes Lesson
-    if (
-      languageId === 'spanish' &&
-      validActivity === 'lessons' &&
-      categoryId === 'shapes'
-    ) {
-      router.push('/mary/spanish-shapes');
-      return;
-    }
-
-    // MARY: Spanish Fruits Lesson
-    if (
-      languageId === 'spanish' &&
-      validActivity === 'lessons' &&
-      categoryId === 'fruits'
-    ) {
-      router.push('/mary/spanish-fruits');
-      return;
-    }
-
-    // MARY: Spanish Alphabet Lesson (NEW)
-    if (
-      languageId === 'spanish' &&
-      validActivity === 'lessons' &&
-      categoryId === 'alphabet'
-    ) {
-      router.push('/mary/spanish-alphabet');
-      return;
-    }
-
-    // MARY: Turkish Alphabet Lesson
-    if (
-      languageId === 'turkish' &&
-      validActivity === 'lessons' &&
-      categoryId === 'alphabet'
-    ) {
-      router.push('/mary/turkish-alphabet');
-      return;
-    }
-
-    // MARY: Turkish Animals Lesson
-    if (
-      languageId === 'turkish' &&
-      validActivity === 'lessons' &&
-      categoryId === 'animals'
-    ) {
-      router.push('/mary/turkish-animals');
-      return;
-    }
-
-    // MARY: Turkish Colors Lesson
-    if (
-      languageId === 'turkish' &&
-      validActivity === 'lessons' &&
-      categoryId === 'colors'
-    ) {
-      router.push('/mary/turkish-colors');
-      return;
-    }
-
-    // MARY: Turkish Fruits Lesson
-    if (
-      languageId === 'turkish' &&
-      validActivity === 'lessons' &&
-      categoryId === 'fruits'
-    ) {
-      router.push('/mary/turkish-fruits');
-      return;
-    }
-
-    // MARY: Turkish Shapes Lesson
-    if (
-      languageId === 'turkish' &&
-      validActivity === 'lessons' &&
-      categoryId === 'shapes'
-    ) {
-      router.push('/mary/turkish-shapes');
-      return;
-    }
-
-    // MARY: Turkish Shapes Quiz
-    if (
-      languageId === 'turkish' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'shapes'
-    ) {
-      router.push('/mary/turkish-shapes-quiz');
-      return;
-    }
-
-    // MARY: Turkish Fruits Quiz
-    if (
-      languageId === 'turkish' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'fruits'
-    ) {
-      router.push('/mary/turkish-fruits-quiz');
-      return;
-    }
-
-    // MARY: Turkish Colors Quiz
-    if (
-      languageId === 'turkish' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'colors'
-    ) {
-      router.push('/mary/turkish-colors-quiz');
-      return;
-    }
-
-    // MARY: Turkish Animals Quiz
-    if (
-      languageId === 'turkish' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'animals'
-    ) {
-      router.push('/mary/turkish-animals-quiz');
-      return;
-    }
-
-    // MARY: Turkish Alphabet Quiz
-    if (
-      languageId === 'turkish' &&
-      validActivity === 'quizzes' &&
-      categoryId === 'alphabet'
-    ) {
-      router.push('/mary/turkish-alphabet-quiz');
-      return;
-    }
-
-    // Preserve Cindy's stories for English, French, Turkish, Spanish and Chinese.
-    if (validActivity === 'stories' && languageId !== 'russian') {
       router.push({
-        pathname: storyRoutes[languageId][categoryId],
-        params: {
-          language: languageId,
-          category: categoryId,
-          activity: 'stories',
-        },
-      });
-      return;
-    }
-
-    if (validActivity === 'games' && languageId !== 'russian') {
-      router.push({
-        pathname: gameRoutes[languageId][categoryId],
+        pathname: `/cindy/${prefix}${gameNames[categoryId]}-game`,
         params: {
           language: languageId,
           category: categoryId,
           activity: 'games',
         },
+      } as Href);
+      return;
+    }
+
+    if (languageId === 'english') {
+      router.push({
+        pathname: activity === 'lessons' ? '/mary/lesson' : '/mary/quiz',
+        params: {
+          language: languageId,
+          category: categoryId,
+        },
       });
       return;
     }
 
-    if (validActivity === 'lessons') {
-      if (languageId === 'english') {
-        router.push({
-          pathname: '/mary/lesson',
-          params: {
-            language: languageId,
-            category: categoryId,
-          },
-        });
-        return;
-      }
+    const suffix = activity === 'quizzes' ? '-quiz' : '';
 
-      if (languageId !== 'russian') {
-        router.push(lessonRoutes[languageId][categoryId]);
-        return;
-      }
-    }
-
-    if (validActivity === 'quizzes') {
-      if (languageId === 'english') {
-        router.push({
-          pathname: '/mary/quiz',
-          params: {
-            language: languageId,
-            category: categoryId,
-          },
-        });
-        return;
-      }
-
-      if (languageId !== 'russian') {
-        router.push(quizRoutes[languageId][categoryId]);
-        return;
-      }
-    }
-
-    Alert.alert(t.categories[categoryId].title, t.comingSoon);
+    router.push(
+      `/mary/${languageId}-${categoryId}${suffix}` as Href
+    );
   }
 
   return (
@@ -898,75 +430,147 @@ if (
         <View style={styles.header}>
           <Text style={styles.headerEmoji}>🌈 📚 ✨</Text>
           <Text style={styles.greeting}>{t.greeting}</Text>
-          <Text style={styles.headerTitle}>
-            {t.activities[validActivity]}
-          </Text>
+          <Text style={styles.headerTitle}>{t.activities[activity]}</Text>
           <Text style={styles.headerSubtitle}>{t.question}</Text>
         </View>
 
-        <Text style={styles.sectionTitle}>
-          {t.sectionTitle} 🎉
-        </Text>
+        {showStoryStatus && (
+          <View style={styles.statusCard}>
+            {storiesLoading ? (
+              <View style={styles.loadingRow}>
+                <ActivityIndicator color={C.primary} />
+                <Text style={styles.statusText}>Loading stories...</Text>
+              </View>
+            ) : currentState?.status === 'error' ? (
+              <>
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={styles.statusText}
+                >
+                  {currentState.message}
+                </Text>
 
-        <View style={styles.grid}>
-          {categories.map((category) => {
-            const translated = t.categories[category.id];
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setRetry((value) => value + 1)}
+                  style={styles.retryButton}
+                >
+                  <Text style={styles.backText}>Try again</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={styles.statusText}
+              >
+                {`No ${languageNames[languageId]} stories are available yet.`}
+              </Text>
+            )}
+          </View>
+        )}
 
-            const englishHint =
-              languageId === 'chinese' && category.id === 'alphabet'
-                ? 'Pinyin'
-                : category.englishName;
+        {isStories && selection?.language === languageId ? (
+          <View>
+            <Text style={styles.sectionTitle}>
+              {t.categories[selection.category].title}
+            </Text>
 
-            return (
+            {selectedStories.map((story) => (
               <Pressable
-                key={category.id}
+                key={story.id}
                 accessibilityRole="button"
-                accessibilityLabel={translated.title}
-                onPress={() => handleCategoryPress(category.id)}
+                onPress={() => openStory(story)}
                 style={({ pressed }) => [
-                  styles.categoryCard,
-                  { backgroundColor: category.color },
+                  styles.storyCard,
                   pressed && styles.pressed,
                 ]}
               >
-                <View style={styles.emojiCircle}>
-                  <Text style={styles.categoryEmoji}>
-                    {category.emoji}
-                  </Text>
-                </View>
+                <Text style={styles.categoryTitle}>{story.title}</Text>
 
-                <Text style={styles.categoryTitle}>
-                  {translated.title}
-                </Text>
-
-                {languageId !== 'english' && (
-                  <Text style={styles.englishHint}>
-                    {englishHint}
+                {!!story.description && (
+                  <Text style={styles.categoryDescription}>
+                    {story.description}
                   </Text>
                 )}
 
-                <Text style={styles.categoryDescription}>
-                  {translated.description}
-                </Text>
-
-                <View style={styles.exploreButton}>
-                  <Text style={styles.exploreText}>
-                    {t.explore} →
-                  </Text>
-                </View>
+                <Text style={styles.exploreText}>{t.explore} →</Text>
               </Pressable>
-            );
-          })}
-        </View>
+            ))}
+          </View>
+        ) : (
+          <>
+            <Text style={styles.sectionTitle}>
+              {t.sectionTitle} 🎉
+            </Text>
+
+            <View style={styles.grid}>
+              {categories.map((category) => {
+                const translated = t.categories[category.id];
+                const matches = stories.filter(
+                  (story) => story.category === category.id
+                );
+
+                const disabled =
+                  isStories && (!storiesReady || matches.length === 0);
+
+                const englishHint =
+                  languageId === 'chinese' && category.id === 'alphabet'
+                    ? 'Pinyin'
+                    : category.englishName;
+
+                return (
+                  <Pressable
+                    key={category.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={translated.title}
+                    accessibilityState={{ disabled }}
+                    disabled={disabled}
+                    onPress={() => handleCategoryPress(category.id)}
+                    style={({ pressed }) => [
+                      styles.categoryCard,
+                      { backgroundColor: category.color },
+                      disabled && styles.disabled,
+                      pressed && !disabled && styles.pressed,
+                    ]}
+                  >
+                    <View style={styles.emojiCircle}>
+                      <Text style={styles.categoryEmoji}>
+                        {category.emoji}
+                      </Text>
+                    </View>
+
+                    <Text style={styles.categoryTitle}>
+                      {translated.title}
+                    </Text>
+
+                    {languageId !== 'english' && (
+                      <Text style={styles.englishHint}>{englishHint}</Text>
+                    )}
+
+                    <Text style={styles.categoryDescription}>
+                      {translated.description}
+                    </Text>
+
+                    <View style={styles.exploreButton}>
+                      <Text style={styles.exploreText}>
+                        {isStories && !storiesReady
+                          ? '—'
+                          : isStories && matches.length === 0
+                            ? 'Coming soon'
+                            : `${t.explore} →`}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        )}
 
         <View style={styles.footerCard}>
           <Text style={styles.footerEmoji}>⭐ 🏆 ⭐</Text>
-          <Text style={styles.footerTitle}>
-            {t.encouragementTitle}
-          </Text>
-          <Text style={styles.footerDescription}>
-            {t.encouragementText}
-          </Text>
+          <Text style={styles.footerTitle}>{t.encouragementTitle}</Text>
+          <Text style={styles.footerDescription}>{t.encouragementText}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -974,10 +578,7 @@ if (
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: C.background,
-  },
+  container: { flex: 1, backgroundColor: C.background },
   content: {
     paddingHorizontal: 20,
     paddingTop: 14,
@@ -989,19 +590,13 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     paddingHorizontal: 18,
     paddingVertical: 12,
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     marginBottom: 20,
   },
-  backText: {
-    color: C.primary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.97 }],
-  },
+  backText: { color: C.primary, fontSize: 15, fontWeight: '700' },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
+  disabled: { opacity: 0.55 },
   header: {
     backgroundColor: C.blue,
     borderRadius: 30,
@@ -1009,10 +604,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 26,
   },
-  headerEmoji: {
-    fontSize: 44,
-    marginBottom: 12,
-  },
+  headerEmoji: { fontSize: 44, marginBottom: 12 },
   greeting: {
     fontSize: 16,
     fontWeight: '700',
@@ -1063,9 +655,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 12,
   },
-  categoryEmoji: {
-    fontSize: 37,
-  },
+  categoryEmoji: { fontSize: 37 },
   categoryTitle: {
     fontSize: 18,
     fontWeight: '800',
@@ -1093,21 +683,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 10,
   },
-  exploreText: {
-    color: C.primary,
-    fontSize: 13,
-    fontWeight: '800',
-  },
+  exploreText: { color: C.primary, fontSize: 13, fontWeight: '800' },
   footerCard: {
     backgroundColor: C.green,
     borderRadius: 25,
     padding: 22,
     alignItems: 'center',
   },
-  footerEmoji: {
-    fontSize: 32,
-    marginBottom: 10,
-  },
+  footerEmoji: { fontSize: 32, marginBottom: 10 },
   footerTitle: {
     fontSize: 19,
     fontWeight: '800',
@@ -1120,5 +703,36 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 22,
     marginTop: 9,
+  },
+  statusCard: {
+    backgroundColor: C.white,
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 20,
+  },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  statusText: {
+    color: C.text,
+    fontSize: 14,
+    lineHeight: 22,
+    flexShrink: 1,
+  },
+  retryButton: {
+    alignSelf: 'flex-start',
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    marginTop: 6,
+  },
+  storyCard: {
+    backgroundColor: C.blue,
+    padding: 22,
+    borderRadius: 22,
+    alignItems: 'center',
+    marginBottom: 16,
   },
 });

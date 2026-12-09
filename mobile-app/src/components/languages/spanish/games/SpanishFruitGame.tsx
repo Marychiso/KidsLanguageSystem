@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -424,6 +425,7 @@ function Celebration({ animate }: { animate: boolean }) {
 }
 
 export default function SpanishFruitGame() {
+  const gameCompletion = useGameCompletion('ES', 'Fruits');
   const { height: windowHeight } = useWindowDimensions();
   const fieldHeight = clamp(windowHeight - 300, 240, 460);
 
@@ -660,6 +662,15 @@ export default function SpanishFruitGame() {
   );
 
   function begin(next: Kind, reset = false) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => begin(next, reset));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (!focus.current || !foreground.current) return;
 
     items.current = [];
@@ -684,6 +695,14 @@ export default function SpanishFruitGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => openGames());
+        return;
+      }
+    }
+
     pause();
 
     router.replace({
@@ -696,6 +715,14 @@ export default function SpanishFruitGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => goBack());
+        return;
+      }
+    }
+
     pause();
 
     if (router.canGoBack()) {
@@ -1197,6 +1224,7 @@ export default function SpanishFruitGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -394,6 +395,7 @@ function Celebration({ animate }: { animate: boolean }) {
 }
 
 export default function TurkishFruitGame() {
+  const gameCompletion = useGameCompletion('TR', 'Fruits');
   const { height: windowHeight } = useWindowDimensions();
   const fieldHeight = clamp(windowHeight - 300, 240, 460);
 
@@ -624,6 +626,15 @@ export default function TurkishFruitGame() {
   );
 
   function begin(next: Kind, reset = false) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => begin(next, reset));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     items.current = [];
     setDrops([]);
     spawnElapsed.current = 0;
@@ -651,6 +662,14 @@ export default function TurkishFruitGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => openGames());
+        return;
+      }
+    }
+
     pause();
 
     router.replace({
@@ -663,6 +682,14 @@ export default function TurkishFruitGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => goBack());
+        return;
+      }
+    }
+
     pause();
 
     if (router.canGoBack()) {
@@ -1160,6 +1187,7 @@ export default function TurkishFruitGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

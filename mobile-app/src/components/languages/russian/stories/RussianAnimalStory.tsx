@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -490,6 +491,7 @@ export default function RussianAnimalStory() {
 }
 
 function RussianAnimalStoryContent() {
+  const storyCompletion = useStoryCompletion('russian', 'animals');
   const [page, setPage] = useState(0);
   const [speaking, setSpeaking] = useState(false);
   const [message, setMessage] = useState('');
@@ -755,6 +757,7 @@ function RussianAnimalStoryContent() {
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.panel}>
@@ -845,7 +848,7 @@ function RussianAnimalStoryContent() {
               accessibilityRole="button"
               onPress={
                 page === pages.length - 1
-                  ? leaveStory
+                  ? () => { void storyCompletion.finish(() => { narrationEnabled.current = false; return stopVoice(); }); }
                   : () => changePage(page + 1)
               }
               style={({ pressed }) => [

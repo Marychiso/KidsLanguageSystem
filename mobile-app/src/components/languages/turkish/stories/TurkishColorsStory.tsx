@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -401,6 +402,7 @@ export default function TurkishColorsStory() {
   const { width } = useWindowDimensions();
   const compact = width < 420;
 
+  const storyCompletion = useStoryCompletion('turkish', 'colors');
   const [page, setPage] = useState(0);
   const [speaking, setSpeaking] = useState(false);
   const [message, setMessage] = useState('');
@@ -635,15 +637,13 @@ export default function TurkishColorsStory() {
   }
 
   function finishStory() {
-    stopReading();
-
-    // Progress saving will be connected after account integration.
-    openCategories();
+    void storyCompletion.finish(() => { readFollowingPages.current = false; return stopReading(); });
   }
 
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}

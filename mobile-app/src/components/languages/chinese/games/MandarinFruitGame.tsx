@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -408,6 +409,7 @@ function Celebration({ animate }: { animate: boolean }) {
 }
 
 export default function MandarinFruitGame() {
+  const gameCompletion = useGameCompletion('ZH', 'Fruits');
   const { height: windowHeight } = useWindowDimensions();
   const fieldHeight = clamp(windowHeight - 320, 240, 460);
 
@@ -629,6 +631,15 @@ export default function MandarinFruitGame() {
   );
 
   function begin(next: Kind, reset = false) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => begin(next, reset));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (!focus.current || !foreground.current) return;
 
     items.current = [];
@@ -651,6 +662,14 @@ export default function MandarinFruitGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => openGames());
+        return;
+      }
+    }
+
     pause();
 
     router.replace({
@@ -663,6 +682,14 @@ export default function MandarinFruitGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => goBack());
+        return;
+      }
+    }
+
     pause();
 
     if (router.canGoBack()) {
@@ -1148,6 +1175,7 @@ export default function MandarinFruitGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

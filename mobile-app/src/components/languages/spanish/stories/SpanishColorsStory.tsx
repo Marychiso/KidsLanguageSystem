@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -403,6 +404,7 @@ export default function SpanishColorsStory() {
   const { width } = useWindowDimensions();
   const compact = width < 420;
 
+  const storyCompletion = useStoryCompletion('spanish', 'colors');
   const [page, setPage] = useState(0);
   const [speaking, setSpeaking] = useState(false);
   const [message, setMessage] = useState('');
@@ -650,13 +652,13 @@ export default function SpanishColorsStory() {
   }
 
   function finishStory() {
-    stopReading();
-    openCategories();
+    void storyCompletion.finish(() => { readFollowingPages.current = false; return stopReading(); });
   }
 
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}

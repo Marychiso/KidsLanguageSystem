@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -261,6 +262,7 @@ function HidingSpot({
 }
 
 export default function MandarinAnimalGame() {
+  const gameCompletion = useGameCompletion('ZH', 'Animals');
   const dog = useAudioPlayer(
     require('../../../../../assets/sounds/dog.mp3'),
   );
@@ -502,6 +504,15 @@ export default function MandarinAnimalGame() {
   );
 
   function startGame() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => startGame());
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (!focused.current || !foreground.current) return;
 
     const nextTargets = makeTargets();
@@ -619,6 +630,14 @@ export default function MandarinAnimalGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => openGames());
+        return;
+      }
+    }
+
     void stopAudio();
 
     router.replace({
@@ -631,6 +650,14 @@ export default function MandarinAnimalGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     if (router.canGoBack()) {
       void stopAudio();
       router.back();
@@ -834,6 +861,7 @@ export default function MandarinAnimalGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

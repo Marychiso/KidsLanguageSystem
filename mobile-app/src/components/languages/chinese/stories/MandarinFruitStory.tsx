@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -475,6 +476,7 @@ export default function MandarinFruitStory() {
   const { width } = useWindowDimensions();
   const compact = width < 420;
 
+  const storyCompletion = useStoryCompletion('chinese', 'fruits');
   const [page, setPage] = useState(0);
   const [speaking, setSpeaking] = useState(false);
   const [message, setMessage] = useState('');
@@ -721,6 +723,7 @@ export default function MandarinFruitStory() {
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -819,7 +822,7 @@ export default function MandarinFruitStory() {
               accessibilityRole="button"
               onPress={
                 page === pages.length - 1
-                  ? openCategories
+                  ? () => { void storyCompletion.finish(() => { readFollowingPages.current = false; return stopReading(); }); }
                   : () => changePage(page + 1)
               }
               style={({ pressed }) => [

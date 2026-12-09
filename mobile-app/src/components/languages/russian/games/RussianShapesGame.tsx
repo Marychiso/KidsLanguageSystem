@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -346,6 +347,7 @@ function DraggablePiece(props: DraggablePieceProps) {
 }
 
 export default function RussianShapesGame() {
+  const gameCompletion = useGameCompletion('RU', 'Shapes');
   const [phase, setPhase] = useState<Phase>('ready');
   const [level, setLevel] = useState(0);
   const [placed, setPlaced] = useState<string[]>([]);
@@ -529,6 +531,15 @@ export default function RussianShapesGame() {
   );
 
   function begin(nextLevel: number) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'complete' && level === PUZZLES.length - 1 && finished) {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => begin(nextLevel));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (
       !focused.current ||
       !foreground.current ||
@@ -669,6 +680,14 @@ export default function RussianShapesGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'complete' && level === PUZZLES.length - 1 && finished) {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     pause();
 
     if (router.canGoBack()) {
@@ -971,6 +990,7 @@ export default function RussianShapesGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

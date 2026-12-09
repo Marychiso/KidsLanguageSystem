@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -371,6 +372,7 @@ function Celebration({ animate }: { animate: boolean }) {
 }
 
 export default function FruitGame() {
+  const gameCompletion = useGameCompletion('EN', 'Fruits');
   const { height: windowHeight } = useWindowDimensions();
 
   const fieldHeight = Math.max(
@@ -597,6 +599,15 @@ export default function FruitGame() {
   }
 
   function begin(next: Kind, reset = false) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => begin(next, reset));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     clearDrops();
 
     roundRef.current = next;
@@ -621,6 +632,14 @@ export default function FruitGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => goBack());
+        return;
+      }
+    }
+
     stopSpeech();
     changePhase('paused');
 
@@ -1225,6 +1244,7 @@ export default function FruitGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

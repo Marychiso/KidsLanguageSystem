@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -254,6 +255,7 @@ function HidingSpot({
 }
 
 export default function AnimalGame() {
+  const gameCompletion = useGameCompletion('EN', 'Animals');
   const dogPlayer = useAudioPlayer(
     require('../../../assets/sounds/dog.mp3'),
   );
@@ -481,6 +483,15 @@ export default function AnimalGame() {
   }, [changePhase, stopAudio]);
 
   function startGame() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => startGame());
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     const nextTargets = makeTargets();
 
     setTargets(nextTargets);
@@ -576,6 +587,14 @@ export default function AnimalGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     stopAudio();
 
     if (router.canGoBack()) {
@@ -827,6 +846,7 @@ export default function AnimalGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -415,6 +416,7 @@ function Celebration({ animate }: { animate: boolean }) {
 }
 
 export default function RussianFruitGame() {
+  const gameCompletion = useGameCompletion('RU', 'Fruits');
   const { height: windowHeight } = useWindowDimensions();
   const fieldHeight = clamp(windowHeight - 300, 240, 460);
 
@@ -666,6 +668,15 @@ export default function RussianFruitGame() {
   );
 
   function begin(next: Kind, reset = false) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => begin(next, reset));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (!focus.current || !foreground.current) return;
 
     items.current = [];
@@ -690,6 +701,14 @@ export default function RussianFruitGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => goBack());
+        return;
+      }
+    }
+
     pause();
 
     if (router.canGoBack()) {
@@ -1208,6 +1227,7 @@ export default function RussianFruitGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

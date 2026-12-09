@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -236,6 +237,7 @@ function LetterTile(props: TileProps) {
 }
 
 export default function RussianAlphabetGame() {
+  const gameCompletion = useGameCompletion('RU', 'Alphabet');
   const [phase, setPhase] = useState<Phase>('ready');
   const [station, setStation] = useState(0);
   const [choices, setChoices] = useState<string[]>([]);
@@ -495,6 +497,15 @@ export default function RussianAlphabetGame() {
   }
 
   function begin(nextStation: number) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => begin(nextStation));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (
       !alive.current ||
       !focused.current ||
@@ -631,6 +642,14 @@ export default function RussianAlphabetGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     stopSpeech();
     trainX.stopAnimation();
 
@@ -978,6 +997,7 @@ export default function RussianAlphabetGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

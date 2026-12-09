@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -340,6 +341,7 @@ function DraggablePiece(props: DraggablePieceProps) {
 }
 
 export default function TurkishShapesGame() {
+  const gameCompletion = useGameCompletion('TR', 'Shapes');
   const [phase, setPhase] = useState<Phase>('ready');
   const [level, setLevel] = useState(0);
   const [placed, setPlaced] = useState<string[]>([]);
@@ -516,6 +518,15 @@ export default function TurkishShapesGame() {
   }, [pause]);
 
   function begin(nextLevel: number) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'complete' && level === PUZZLES.length - 1 && finished) {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => begin(nextLevel));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (nextLevel < 0 || nextLevel >= PUZZLES.length) return;
 
     placements.current = { slots: [], pieces: [] };
@@ -641,6 +652,14 @@ export default function TurkishShapesGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'complete' && level === PUZZLES.length - 1 && finished) {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => openGames());
+        return;
+      }
+    }
+
     pause();
 
     router.replace({
@@ -653,6 +672,14 @@ export default function TurkishShapesGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'complete' && level === PUZZLES.length - 1 && finished) {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     pause();
 
     if (router.canGoBack()) {
@@ -933,6 +960,7 @@ export default function TurkishShapesGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

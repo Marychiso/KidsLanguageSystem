@@ -15,7 +15,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Stack, router, useFocusEffect } from 'expo-router';
+import {
+  Stack,
+  router,
+  useFocusEffect,
+  useLocalSearchParams,
+} from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Speech from 'expo-speech';
 import { useAudioPlayer } from 'expo-audio';
@@ -27,6 +32,7 @@ import Svg, {
 } from 'react-native-svg';
 
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeStory } from '@/services/progress';
 
 const pages = [
   {
@@ -61,15 +67,12 @@ const animalNames: Record<AnimalKind, string> = {
   bird: 'Bird',
 };
 
-// Original vector illustrations: no image downloads required.
 function AnimalDrawing({ kind }: { kind: AnimalKind }) {
   if (kind === 'bird') {
     return (
       <Svg width="100%" height="100%" viewBox="0 0 100 100">
-        <Path
-          d="M28 62 L9 48 L15 75 Z"
-          fill="#2478AE"
-        />
+        <Path d="M28 62 L9 48 L15 75 Z" fill="#2478AE" />
+
         <Ellipse
           cx="49"
           cy="57"
@@ -77,14 +80,17 @@ function AnimalDrawing({ kind }: { kind: AnimalKind }) {
           ry="25"
           fill="#4BB9E8"
         />
+
         <Path
           d="M37 54 Q14 19 26 17 Q49 23 57 54"
           fill="#98DEFA"
         />
+
         <Circle cx="68" cy="39" r="21" fill="#4BB9E8" />
         <Path d="M86 39 L99 45 L86 51 Z" fill="#F7AF38" />
         <Circle cx="74" cy="35" r="3.5" fill="#26344A" />
         <Circle cx="75" cy="34" r="1" fill="white" />
+
         <Path
           d="M47 80 L44 88 M60 79 L63 87"
           stroke="#D58D2B"
@@ -104,7 +110,6 @@ function AnimalDrawing({ kind }: { kind: AnimalKind }) {
 
   return (
     <Svg width="100%" height="100%" viewBox="0 0 120 130">
-      {/* Feet and body */}
       <Rect x="28" y="92" width="15" height="28" rx="7" fill={fur} />
       <Rect x="77" y="92" width="15" height="28" rx="7" fill={fur} />
       <Ellipse cx="60" cy="88" rx="35" ry="28" fill={fur} />
@@ -118,12 +123,12 @@ function AnimalDrawing({ kind }: { kind: AnimalKind }) {
             ry="17"
             fill="#546174"
           />
+
           <Path d="M32 25 L26 8 L44 22" fill="#E8CB8B" />
           <Path d="M78 22 L95 8 L88 29" fill="#E8CB8B" />
         </>
       )}
 
-      {/* Ears */}
       {kind === 'cat' ? (
         <>
           <Path d="M25 42 L23 8 L52 28" fill={fur} />
@@ -141,6 +146,7 @@ function AnimalDrawing({ kind }: { kind: AnimalKind }) {
             fill={kind === 'dog' ? '#98633F' : '#546174'}
             transform="rotate(18 22 43)"
           />
+
           <Ellipse
             cx="98"
             cy="43"
@@ -158,7 +164,6 @@ function AnimalDrawing({ kind }: { kind: AnimalKind }) {
         <Ellipse cx="80" cy="40" rx="15" ry="20" fill="#546174" />
       )}
 
-      {/* Eyes */}
       <Circle cx="46" cy="43" r="5" fill="#283247" />
       <Circle cx="75" cy="43" r="5" fill="#283247" />
       <Circle cx="47" cy="41" r="1.5" fill="white" />
@@ -213,32 +218,39 @@ function LunaDrawing() {
         strokeWidth="11"
         strokeLinecap="round"
       />
+
       <Path
         d="M22 159 L36 159 M65 159 L79 159"
         stroke="#6145A5"
         strokeWidth="10"
         strokeLinecap="round"
       />
+
       <Path
         d="M32 83 L68 83 L80 137 L20 137 Z"
         fill="#8C6CD1"
       />
+
       <Path
         d="M28 91 L16 119"
         stroke="#B87D59"
         strokeWidth="10"
         strokeLinecap="round"
       />
+
       <Circle cx="20" cy="44" r="17" fill="#41302F" />
       <Circle cx="80" cy="44" r="17" fill="#41302F" />
       <Ellipse cx="50" cy="48" rx="32" ry="36" fill="#41302F" />
       <Ellipse cx="50" cy="53" rx="27" ry="29" fill="#BE8561" />
+
       <Path
         d="M24 40 Q26 13 53 18 Q74 18 78 40 Q57 39 47 25 Q39 39 24 40"
         fill="#41302F"
       />
+
       <Circle cx="40" cy="51" r="3" fill="#30272B" />
       <Circle cx="61" cy="51" r="3" fill="#30272B" />
+
       <Path
         d="M40 65 Q50 75 61 65"
         fill="none"
@@ -246,6 +258,7 @@ function LunaDrawing() {
         strokeWidth="3"
         strokeLinecap="round"
       />
+
       <Circle cx="31" cy="61" r="4" fill="#D99581" />
       <Circle cx="70" cy="61" r="4" fill="#D99581" />
       <Circle cx="20" cy="33" r="6" fill="#F8C95F" />
@@ -340,7 +353,6 @@ function ParkScene({
             : 'Luna waves goodbye to her animal friends.'
       }
     >
-      {/* Scenery */}
       <Svg
         width="100%"
         height="100%"
@@ -353,6 +365,7 @@ function ParkScene({
         <Circle cx="330" cy="55" r="29" fill="#FFDA70" />
         <Circle cx="322" cy="52" r="2.5" fill="#9D733A" />
         <Circle cx="338" cy="52" r="2.5" fill="#9D733A" />
+
         <Path
           d="M322 63 Q330 70 338 63"
           fill="none"
@@ -363,6 +376,7 @@ function ParkScene({
 
         <Ellipse cx="90" cy="290" rx="230" ry="103" fill="#B7DFA5" />
         <Ellipse cx="360" cy="300" rx="240" ry="100" fill="#A0D399" />
+
         <Path
           d="M165 340 Q200 270 280 238 L309 244 Q243 280 235 340"
           fill="#F1D7AB"
@@ -378,6 +392,7 @@ function ParkScene({
           stroke="#5E9B64"
           strokeWidth="3"
         />
+
         <Circle cx="329" cy="264" r="6" fill="#FFF3A7" />
         <Circle cx="352" cy="297" r="6" fill="#F5BCD4" />
         <Circle cx="31" cy="300" r="6" fill="#FFF3A7" />
@@ -394,7 +409,6 @@ function ParkScene({
         </Svg>
       </Animated.View>
 
-      {/* Luna */}
       <View style={styles.luna}>
         <LunaDrawing />
 
@@ -417,6 +431,7 @@ function ParkScene({
               strokeWidth="10"
               strokeLinecap="round"
             />
+
             <Circle cx="22" cy="12" r="8" fill="#BE8561" />
           </Svg>
         </Animated.View>
@@ -468,45 +483,98 @@ function ParkScene({
 }
 
 export default function AnimalStoryScreen() {
+  const params = useLocalSearchParams<{
+    storyId?: string | string[];
+  }>();
+
+  const storyId = Array.isArray(params.storyId)
+    ? params.storyId[0]
+    : params.storyId;
+
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [page, setPage] = useState(0);
-  const [speaking, setSpeaking] = useState(false);
+  const [, setSpeaking] = useState(false);
   const [britishVoice, setBritishVoice] = useState<string | undefined>();
   const [message, setMessage] = useState('');
   const [reducedMotion, setReducedMotion] = useState(true);
   const [focused, setFocused] = useState(false);
 
+  const savingRef = useRef(false);
+  const mountedRef = useRef(false);
+  const focusedRef = useRef(false);
   const narrationEnabled = useRef(false);
   const speechRequest = useRef(0);
   const animalRequest = useRef(0);
 
-  // These audio files must exist at mobile-app/assets/sounds/.
-  const dogPlayer = useAudioPlayer(require('../../../assets/sounds/dog.mp3'));
-  const catPlayer = useAudioPlayer(require('../../../assets/sounds/cat.mp3'));
-  const cowPlayer = useAudioPlayer(require('../../../assets/sounds/cow.mp3'));
-  const birdPlayer = useAudioPlayer(require('../../../assets/sounds/bird.mp3'));
+  const dogPlayer = useAudioPlayer(
+    require('../../../assets/sounds/dog.mp3')
+  );
+  const catPlayer = useAudioPlayer(
+    require('../../../assets/sounds/cat.mp3')
+  );
+  const cowPlayer = useAudioPlayer(
+    require('../../../assets/sounds/cow.mp3')
+  );
+  const birdPlayer = useAudioPlayer(
+    require('../../../assets/sounds/bird.mp3')
+  );
 
-  // Prefer a Google UK English voice when the device/browser provides one.
-  // Expo cannot install or guarantee a specific Google voice on every platform.
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      focusedRef.current = true;
+
+      return () => {
+        focusedRef.current = false;
+      };
+    }, [])
+  );
+
   useEffect(() => {
     let active = true;
+
     void Speech.getAvailableVoicesAsync()
       .then((voices) => {
         const englishUK = voices.filter((voice) =>
           /^en[-_]GB$/i.test(voice.language)
         );
-        const googleUK = englishUK.find((voice) =>
-          /google/i.test(`${voice.name} ${voice.identifier}`) &&
-          /female|woman|voice 1|voice a/i.test(`${voice.name} ${voice.identifier}`)
-        ) ?? englishUK.find((voice) =>
-          /google/i.test(`${voice.name} ${voice.identifier}`)
-        );
-        const preferred = googleUK ?? englishUK.find((voice) =>
-          /female|woman|samantha|serena|kate|martha/i.test(voice.name)
-        ) ?? englishUK[0];
-        if (active) setBritishVoice(preferred?.identifier);
+
+        const googleUK =
+          englishUK.find(
+            (voice) =>
+              /google/i.test(`${voice.name} ${voice.identifier}`) &&
+              /female|woman|voice 1|voice a/i.test(
+                `${voice.name} ${voice.identifier}`
+              )
+          ) ??
+          englishUK.find((voice) =>
+            /google/i.test(`${voice.name} ${voice.identifier}`)
+          );
+
+        const preferred =
+          googleUK ??
+          englishUK.find((voice) =>
+            /female|woman|samantha|serena|kate|martha/i.test(voice.name)
+          ) ??
+          englishUK[0];
+
+        if (active) {
+          setBritishVoice(preferred?.identifier);
+        }
       })
       .catch(() => {});
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const currentPage = pages[page];
@@ -516,7 +584,9 @@ export default function AnimalStoryScreen() {
 
     AccessibilityInfo.isReduceMotionEnabled()
       .then((enabled) => {
-        if (active) setReducedMotion(enabled);
+        if (active) {
+          setReducedMotion(enabled);
+        }
       })
       .catch(() => {});
 
@@ -541,7 +611,9 @@ export default function AnimalStoryScreen() {
         narrationEnabled.current = false;
         speechRequest.current += 1;
         animalRequest.current += 1;
+
         void Speech.stop().catch(() => {});
+
         dogPlayer.pause();
         catPlayer.pause();
         cowPlayer.pause();
@@ -552,11 +624,13 @@ export default function AnimalStoryScreen() {
 
   async function readText(text: string, afterSpeech?: () => void) {
     const request = ++speechRequest.current;
+
     setMessage('');
     setSpeaking(true);
 
     try {
       await Speech.stop();
+
       if (request !== speechRequest.current) return;
 
       Speech.speak(text, {
@@ -566,11 +640,14 @@ export default function AnimalStoryScreen() {
         pitch: 1,
         onDone: () => {
           if (request !== speechRequest.current) return;
+
           setSpeaking(false);
           afterSpeech?.();
         },
         onStopped: () => {
-          if (request === speechRequest.current) setSpeaking(false);
+          if (request === speechRequest.current) {
+            setSpeaking(false);
+          }
         },
         onError: () => {
           if (request === speechRequest.current) {
@@ -588,8 +665,8 @@ export default function AnimalStoryScreen() {
   }
 
   async function playAnimalSound(kind: AnimalKind) {
-    // Speak the animal name first, then play its actual recorded sound.
     const request = ++animalRequest.current;
+
     narrationEnabled.current = false;
     speechRequest.current += 1;
     setSpeaking(false);
@@ -606,17 +683,23 @@ export default function AnimalStoryScreen() {
 
     const playRecording = async () => {
       if (request !== animalRequest.current) return;
+
       try {
         const player = players[kind];
+
         await player.seekTo(0);
+
         if (request !== animalRequest.current) return;
+
         player.play();
       } catch {
         setMessage('Could not play the animal sound. Please try again.');
       }
     };
 
-    await readText(`This is a ${kind}.`, () => { void playRecording(); });
+    await readText(`This is a ${kind}.`, () => {
+      void playRecording();
+    });
   }
 
   function stopVoice() {
@@ -624,7 +707,9 @@ export default function AnimalStoryScreen() {
     animalRequest.current += 1;
     speechRequest.current += 1;
     setSpeaking(false);
+
     void Speech.stop().catch(() => {});
+
     dogPlayer.pause();
     catPlayer.pause();
     cowPlayer.pause();
@@ -634,10 +719,12 @@ export default function AnimalStoryScreen() {
   function readCurrentPage() {
     narrationEnabled.current = true;
     animalRequest.current += 1;
+
     void readText(currentPage.text);
   }
 
   function changePage(nextPage: number) {
+    if (savingRef.current) return;
     if (nextPage < 0 || nextPage >= pages.length) return;
 
     setPage(nextPage);
@@ -648,43 +735,76 @@ export default function AnimalStoryScreen() {
     } else {
       speechRequest.current += 1;
       setSpeaking(false);
+
       void Speech.stop().catch(() => {});
     }
   }
 
   function replayStory() {
+    if (savingRef.current) return;
+
+    setSaveError('');
     setPage(0);
     narrationEnabled.current = true;
+
     void readText(pages[0].text);
   }
 
   function leaveStory() {
+    if (savingRef.current) return;
+
     stopVoice();
 
     if (router.canGoBack()) {
       router.back();
     } else {
       router.replace({
-        pathname: '/cindy/stories',
+        pathname: '/mary/categories',
         params: {
           language: 'english',
           category: 'animals',
+          activity: 'stories',
         },
       });
     }
   }
 
-  function finishStory() {
-    stopVoice();
+  async function finishStory() {
+    if (savingRef.current) return;
 
-    // Account and progress integration will be added later.
-    router.replace({
-      pathname: '/cindy/stories',
-      params: {
-        language: 'english',
-        category: 'animals',
-      },
-    });
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError('');
+
+    try {
+      stopVoice();
+
+      await completeStory(storyId);
+
+      if (!mountedRef.current || !focusedRef.current) return;
+
+      router.replace({
+        pathname: '/mary/categories',
+        params: {
+          language: 'english',
+          activity: 'stories',
+        },
+      });
+    } catch (error: unknown) {
+      if (mountedRef.current) {
+        setSaveError(
+          error instanceof Error
+            ? error.message
+            : 'Your progress could not be saved. Please try again.'
+        );
+      }
+    } finally {
+      savingRef.current = false;
+
+      if (mountedRef.current) {
+        setSaving(false);
+      }
+    }
   }
 
   return (
@@ -696,6 +816,8 @@ export default function AnimalStoryScreen() {
           <View style={styles.topRow}>
             <Pressable
               accessibilityRole="button"
+              disabled={saving}
+              accessibilityState={{ disabled: saving }}
               onPress={leaveStory}
               style={({ pressed }) => [
                 styles.backButton,
@@ -738,18 +860,14 @@ export default function AnimalStoryScreen() {
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={
-                'Read this page aloud'
-              }
+              accessibilityLabel="Read this page aloud"
               onPress={readCurrentPage}
               style={({ pressed }) => [
                 styles.voiceButton,
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.voiceText}>
-                ▶ Read to me
-              </Text>
+              <Text style={styles.voiceText}>▶ Read to me</Text>
             </Pressable>
 
             {!!message && (
@@ -762,15 +880,26 @@ export default function AnimalStoryScreen() {
             )}
           </View>
 
+          {!!saveError && (
+            <Text
+              style={styles.message}
+              accessibilityLiveRegion="polite"
+            >
+              {saveError}
+            </Text>
+          )}
+
           <View style={styles.navigation}>
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: page === 0 }}
-              disabled={page === 0}
+              accessibilityState={{
+                disabled: page === 0 || saving,
+              }}
+              disabled={page === 0 || saving}
               onPress={() => changePage(page - 1)}
               style={({ pressed }) => [
                 styles.secondaryButton,
-                page === 0 && styles.disabled,
+                (page === 0 || saving) && styles.disabled,
                 pressed && styles.pressed,
               ]}
             >
@@ -779,6 +908,11 @@ export default function AnimalStoryScreen() {
 
             <Pressable
               accessibilityRole="button"
+              disabled={saving}
+              accessibilityState={{
+                disabled: saving,
+                busy: saving,
+              }}
               onPress={
                 page === pages.length - 1
                   ? finishStory
@@ -786,11 +920,18 @@ export default function AnimalStoryScreen() {
               }
               style={({ pressed }) => [
                 styles.primaryButton,
+                saving && styles.disabled,
                 pressed && styles.pressed,
               ]}
             >
               <Text style={styles.primaryText}>
-                {page === pages.length - 1 ? 'Finish ✓' : 'Next →'}
+                {saving
+                  ? 'Saving...'
+                  : page === pages.length - 1
+                    ? saveError
+                      ? 'Try again'
+                      : 'Finish ✓'
+                    : 'Next →'}
               </Text>
             </Pressable>
           </View>
@@ -798,6 +939,8 @@ export default function AnimalStoryScreen() {
           {page === pages.length - 1 && (
             <Pressable
               accessibilityRole="button"
+              disabled={saving}
+              accessibilityState={{ disabled: saving }}
               onPress={replayStory}
               style={({ pressed }) => [
                 styles.replayButton,
@@ -825,7 +968,10 @@ export default function AnimalStoryScreen() {
                 <View style={styles.miniAnimal}>
                   <AnimalDrawing kind={kind} />
                 </View>
-                <Text style={styles.wordText}>{animalNames[kind]}</Text>
+
+                <Text style={styles.wordText}>
+                  {animalNames[kind]}
+                </Text>
               </Pressable>
             ))}
           </View>

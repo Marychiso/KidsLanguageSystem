@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -279,6 +280,7 @@ function Balloon({
 }
 
 export default function TurkishColorsGame() {
+  const gameCompletion = useGameCompletion('TR', 'Colors');
   const [phase, setPhase] = useState<Phase>('ready');
   const [round, setRound] = useState(0);
   const [pops, setPops] = useState(0);
@@ -456,6 +458,15 @@ export default function TurkishColorsGame() {
   }, [stopSpeech]);
 
   function begin(nextRound: number, resetScore = false) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => begin(nextRound, resetScore));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (nextRound < 0 || nextRound >= COLORS.length) return;
 
     popsRef.current = 0;
@@ -537,6 +548,14 @@ export default function TurkishColorsGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => openGames());
+        return;
+      }
+    }
+
     pauseGame();
 
     router.replace({
@@ -549,6 +568,14 @@ export default function TurkishColorsGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => goBack());
+        return;
+      }
+    }
+
     pauseGame();
 
     if (router.canGoBack()) {
@@ -809,6 +836,7 @@ export default function TurkishColorsGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

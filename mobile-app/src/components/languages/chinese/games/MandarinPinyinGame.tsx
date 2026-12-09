@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -228,6 +229,7 @@ function PinyinTile(props: TileProps) {
 }
 
 export default function MandarinPinyinGame() {
+  const gameCompletion = useGameCompletion('ZH', 'Alphabet');
   const [phase, setPhase] = useState<Phase>('ready');
   const [station, setStation] = useState(0);
   const [choices, setChoices] = useState<WordId[]>([]);
@@ -461,6 +463,15 @@ export default function MandarinPinyinGame() {
   }
 
   function begin(nextStation: number) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => begin(nextStation));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (
       !focused.current ||
       !foreground.current ||
@@ -605,6 +616,14 @@ export default function MandarinPinyinGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => openGames());
+        return;
+      }
+    }
+
     pauseIfNeeded();
 
     router.replace({
@@ -617,6 +636,14 @@ export default function MandarinPinyinGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     pauseIfNeeded();
 
     if (router.canGoBack()) {
@@ -927,6 +954,7 @@ export default function MandarinPinyinGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }
