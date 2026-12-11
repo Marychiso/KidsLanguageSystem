@@ -20,7 +20,6 @@ import { useAuth } from '@/context/AuthContext';
 function DancingChild() {
   const dance = useRef(new Animated.Value(0)).current;
   const [reduceMotion, setReduceMotion] = useState(true);
-  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -46,7 +45,7 @@ function DancingChild() {
 
   useEffect(() => {
     dance.setValue(0);
-    if (reduceMotion || paused) return;
+    if (reduceMotion) return;
 
     const animation = Animated.loop(
       Animated.timing(dance, {
@@ -63,7 +62,7 @@ function DancingChild() {
       animation.stop();
       dance.setValue(0);
     };
-  }, [dance, reduceMotion, paused]);
+  }, [dance, reduceMotion]);
 
   const sideStep = dance.interpolate({
     inputRange: [0, 0.25, 0.5, 0.75, 1],
@@ -260,18 +259,7 @@ function DancingChild() {
         A little practice. A whole lot of discovery.
       </Text>
 
-      {!reduceMotion && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={paused ? 'Play character animation' : 'Pause character animation'}
-          onPress={() => setPaused((value) => !value)}
-          style={styles.motionButton}
-        >
-          <Text style={styles.motionText}>
-            {paused ? 'Let’s dance!' : 'Pause dance'}
-          </Text>
-        </Pressable>
-      )}
+
     </View>
   );
 }
@@ -419,18 +407,21 @@ export default function Dashboard() {
 
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: busy, busy }}
+              accessibilityLabel="Open my profile and settings"
+              accessibilityHint="Opens your account details, with a link to settings"
               disabled={busy}
-              onPress={() => void handleLogout()}
+              onPress={() => router.push('/cindy/profile')}
               style={({ pressed }) => [
-                styles.logoutButton,
+                styles.profileButton,
                 pressed && styles.pressed,
                 busy && styles.disabled,
               ]}
             >
-              <Text style={styles.navigationText}>
-                {busy ? 'Logging out...' : 'Log out'}
-              </Text>
+              <Svg width={26} height={26} viewBox="0 0 24 24" accessible={false}>
+                <Circle cx={12} cy={8} r={4} fill="none" stroke={C.primary} strokeWidth={2} />
+                <Path d="M4 21v-2a8 8 0 0 1 16 0v2" fill="none"
+                  stroke={C.primary} strokeWidth={2} strokeLinecap="round" />
+              </Svg>
             </Pressable>
           </View>
 
@@ -546,6 +537,10 @@ const styles = StyleSheet.create({
     backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 12,
     borderRadius: 18, minHeight: 48, justifyContent: 'center',
   },
+  profileButton: {
+    backgroundColor: C.blue, width: 50, height: 50, borderRadius: 25,
+    justifyContent: 'center', alignItems: 'center',
+  },
   logoutButton: {
     backgroundColor: C.pink, paddingHorizontal: 18, paddingVertical: 12,
     borderRadius: 18, minHeight: 48, justifyContent: 'center',
@@ -607,10 +602,6 @@ const styles = StyleSheet.create({
     fontSize: 13, lineHeight: 20, color: C.textSecondary,
     textAlign: 'center', marginTop: 7,
   },
-  motionButton: {
-    minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: 4,
-  },
-  motionText: { color: C.primary, fontSize: 12, fontWeight: '700' },
   languageCard: {
     backgroundColor: C.green, borderRadius: 28, padding: 23,
     alignItems: 'center', marginBottom: 27,

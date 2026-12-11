@@ -14,6 +14,9 @@ const userSchema = new mongoose.Schema(
       unique: true,
     },
 
+    // Incremented after a password change to invalidate older sessions.
+    tokenVersion: { type: Number, default: 0, min: 0 },
+
     passwordHash: {
       type: String,
       required: true,
@@ -43,6 +46,7 @@ userSchema.set("toJSON", {
     delete result.password;
     delete result.passwordHash;
     delete result.__v;
+    delete result.tokenVersion;
 
     return result;
   },
