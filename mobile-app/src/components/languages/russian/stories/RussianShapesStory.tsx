@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -284,6 +285,7 @@ function MovingShape({
 }
 
 export default function RussianShapesStory() {
+  const storyCompletion = useStoryCompletion('russian', 'shapes');
   const [page, setPage] = useState(0);
   const [focused, setFocused] = useState(false);
   const [foreground, setForeground] = useState(isForeground);
@@ -540,6 +542,7 @@ export default function RussianShapesStory() {
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView
         ref={scrollRef}
@@ -765,7 +768,7 @@ export default function RussianShapesStory() {
               accessibilityRole="button"
               onPress={() => {
                 if (page === pages.length - 1) {
-                  leaveStory();
+                  void storyCompletion.finish(() => { readFollowingPages.current = false; return stopReading(); });
                 } else {
                   changePage(page + 1);
                 }

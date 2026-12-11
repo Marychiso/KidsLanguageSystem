@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -298,6 +299,7 @@ function MovingShape({
 }
 
 export default function MandarinShapesStory() {
+  const storyCompletion = useStoryCompletion('chinese', 'shapes');
   const [page, setPage] = useState(0);
   const [focused, setFocused] = useState(false);
   const [foreground, setForeground] = useState(isForeground);
@@ -529,6 +531,7 @@ export default function MandarinShapesStory() {
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView
         ref={scrollRef}
@@ -737,7 +740,7 @@ export default function MandarinShapesStory() {
               accessibilityRole="button"
               onPress={() => {
                 if (page === pages.length - 1) {
-                  openStories();
+                  void storyCompletion.finish(() => { readFollowingPages.current = false; return stopNarration(); });
                 } else {
                   changePage(page + 1);
                 }

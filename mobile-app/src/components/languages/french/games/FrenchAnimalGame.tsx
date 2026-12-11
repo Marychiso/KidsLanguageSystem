@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -227,6 +228,7 @@ function HidingSpot({
 }
 
 export default function FrenchAnimalGame() {
+  const gameCompletion = useGameCompletion('FR', 'Animals');
   const dog = useAudioPlayer(require('../../../../../assets/sounds/dog.mp3'));
   const cat = useAudioPlayer(require('../../../../../assets/sounds/cat.mp3'));
   const cow = useAudioPlayer(require('../../../../../assets/sounds/cow.mp3'));
@@ -378,6 +380,15 @@ export default function FrenchAnimalGame() {
   );
 
   function startGame() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => startGame());
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     const nextTargets = makeTargets();
     setTargets(nextTargets);
     setPositions(shuffled(IDS));
@@ -458,6 +469,14 @@ export default function FrenchAnimalGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => openGames());
+        return;
+      }
+    }
+
     stopAudio();
     router.replace({
       pathname: '/mary/categories',
@@ -466,6 +485,14 @@ export default function FrenchAnimalGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     if (router.canGoBack()) {
       stopAudio();
       router.back();
@@ -615,6 +642,7 @@ export default function FrenchAnimalGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

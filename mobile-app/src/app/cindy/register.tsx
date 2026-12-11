@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,41 +15,87 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LearningColors as C } from '@/constants/learning-theme';
 import AnimatedAlphabet from '@/components/animated-alphabet';
+import {
+  apiRequest,
+  type AuthResponse,
+} from '@/services/api';
+
+function utf8ByteLength(value: string): number {
+  let bytes = 0;
+
+  for (const character of value) {
+    const code = character.codePointAt(0)!;
+
+    if (code <= 0x7f) {
+      bytes += 1;
+    } else if (code <= 0x7ff) {
+      bytes += 2;
+    } else if (code <= 0xffff) {
+      bytes += 3;
+    } else {
+      bytes += 4;
+    }
+  }
+
+  return bytes;
+}
 
 export default function RegisterScreen() {
-  const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState('');
   const [success, setSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const requestInProgress = useRef(false);
+  const fieldsDisabled = isLoading || success;
 
   function clearMessage() {
     setMessage('');
-    setSuccess(false);
   }
 
-  function handleRegister() {
+  async function handleRegister() {
+    if (requestInProgress.current || success) {
+      return;
+    }
+
     clearMessage();
 
-    if (
-      !name.trim() ||
-      !email.trim() ||
-      !password ||
-      !confirmPassword
-    ) {
+    const cleanUsername = username.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanUsername || !cleanEmail || !password || !confirmPassword) {
       setMessage('Please fill in every field.');
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (cleanUsername.length < 3 || cleanUsername.length > 50) {
+      setMessage('Your username must contain 3 to 50 characters.');
+      return;
+    }
+
+    if (
+      cleanEmail.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
+    ) {
       setMessage('Please enter a valid email address.');
       return;
     }
 
-    if (password.length < 8) {
-      setMessage('Use at least 8 characters for your password.');
+    if (Array.from(password).length < 15) {
+      setMessage(
+        'Use at least 15 characters for your password. Try a memorable phrase.'
+      );
+      return;
+    }
+
+    if (utf8ByteLength(password) > 72) {
+      setMessage(
+        'Your password is too long. Shorten it while keeping at least 15 characters.'
+      );
       return;
     }
 
@@ -57,12 +104,50 @@ export default function RegisterScreen() {
       return;
     }
 
-    setSuccess(true);
-    setPassword('');
-    setConfirmPassword('');
-    setMessage(
-      'Demo sign-up complete! No account was saved. Use the demo login to continue.'
-    );
+    requestInProgress.current = true;
+    setIsLoading(true);
+
+    try {
+      const result = await apiRequest<AuthResponse>('/users/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: cleanUsername,
+          email: cleanEmail,
+          password,
+        }),
+      });
+
+      if (
+        !result ||
+        !result.user ||
+        typeof result.user._id !== 'string'
+      ) {
+        throw new Error(
+          'We could not confirm registration. Try signing in before creating the account again.'
+        );
+      }
+
+      // Registration is complete. The learner signs in on the next screen.
+      // We do not store the registration token or the password here.
+      setUsername(cleanUsername);
+      setEmail(cleanEmail);
+      setPassword('');
+      setConfirmPassword('');
+      setShowPassword(false);
+      setSuccess(true);
+      setMessage(
+        `Account created! Sign in using your username: ${cleanUsername}`
+      );
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Unable to create your account. Please try again.'
+      );
+    } finally {
+      requestInProgress.current = false;
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -81,8 +166,13 @@ export default function RegisterScreen() {
           <View style={styles.panel}>
             <Pressable
               accessibilityRole="button"
+              disabled={isLoading}
+              accessibilityState={{ disabled: isLoading }}
               onPress={() => router.replace('/cindy/welcome')}
-              style={styles.backButton}
+              style={[
+                styles.backButton,
+                isLoading && styles.disabled,
+              ]}
             >
               <Text style={styles.linkText}>← Back</Text>
             </Pressable>
@@ -92,23 +182,27 @@ export default function RegisterScreen() {
             <Text style={styles.heading}>Join the fun!</Text>
 
             <View style={styles.formCard}>
-              <Text style={styles.label}>Name</Text>
+              <Text style={styles.label}>Username</Text>
+
               <TextInput
-                accessibilityLabel="Name"
+                accessibilityLabel="Username"
                 style={styles.input}
-                value={name}
+                value={username}
                 onChangeText={(value) => {
-                  setName(value);
+                  setUsername(value);
                   clearMessage();
                 }}
-                placeholder="What should we call you?"
+                placeholder="Choose a username"
                 placeholderTextColor={C.textSecondary}
-                autoCapitalize="words"
-                autoComplete="name"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="username-new"
                 maxLength={50}
+                editable={!fieldsDisabled}
               />
 
               <Text style={styles.label}>Email</Text>
+
               <TextInput
                 accessibilityLabel="Email"
                 style={styles.input}
@@ -123,9 +217,12 @@ export default function RegisterScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="email"
+                maxLength={254}
+                editable={!fieldsDisabled}
               />
 
               <Text style={styles.label}>Password</Text>
+
               <View style={styles.passwordRow}>
                 <TextInput
                   accessibilityLabel="Password"
@@ -135,12 +232,13 @@ export default function RegisterScreen() {
                     setPassword(value);
                     clearMessage();
                   }}
-                  placeholder="At least 8 characters"
+                  placeholder="At least 15 characters"
                   placeholderTextColor={C.textSecondary}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoCorrect={false}
                   autoComplete="new-password"
+                  editable={!fieldsDisabled}
                 />
 
                 <Pressable
@@ -148,7 +246,9 @@ export default function RegisterScreen() {
                   accessibilityLabel={
                     showPassword ? 'Hide passwords' : 'Show passwords'
                   }
-                  onPress={() => setShowPassword(!showPassword)}
+                  disabled={fieldsDisabled}
+                  accessibilityState={{ disabled: fieldsDisabled }}
+                  onPress={() => setShowPassword((value) => !value)}
                   style={styles.showButton}
                 >
                   <Text style={styles.linkText}>
@@ -158,6 +258,7 @@ export default function RegisterScreen() {
               </View>
 
               <Text style={styles.label}>Confirm password</Text>
+
               <TextInput
                 accessibilityLabel="Confirm password"
                 style={styles.input}
@@ -173,7 +274,10 @@ export default function RegisterScreen() {
                 autoCorrect={false}
                 autoComplete="new-password"
                 returnKeyType="done"
-                onSubmitEditing={handleRegister}
+                editable={!fieldsDisabled}
+                onSubmitEditing={() => {
+                  void handleRegister();
+                }}
               />
 
               {!!message && (
@@ -206,21 +310,47 @@ export default function RegisterScreen() {
               ) : (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={handleRegister}
+                  accessibilityLabel={
+                    isLoading ? 'Creating account' : 'Create account'
+                  }
+                  accessibilityState={{
+                    disabled: isLoading,
+                    busy: isLoading,
+                  }}
+                  disabled={isLoading}
+                  onPress={() => {
+                    void handleRegister();
+                  }}
                   style={({ pressed }) => [
                     styles.button,
-                    pressed && styles.pressed,
+                    pressed && !isLoading && styles.pressed,
+                    isLoading && styles.disabled,
                   ]}
                 >
-                  <Text style={styles.buttonText}>Create account →</Text>
+                  {isLoading && (
+                    <ActivityIndicator
+                      size="small"
+                      color={C.white}
+                      style={styles.spinner}
+                    />
+                  )}
+
+                  <Text style={styles.buttonText}>
+                    {isLoading ? 'Creating account…' : 'Create account →'}
+                  </Text>
                 </Pressable>
               )}
             </View>
 
             <Pressable
               accessibilityRole="button"
+              disabled={isLoading}
+              accessibilityState={{ disabled: isLoading }}
               onPress={() => router.replace('/cindy/login')}
-              style={styles.signInButton}
+              style={[
+                styles.signInButton,
+                isLoading && styles.disabled,
+              ]}
             >
               <Text style={styles.footerText}>
                 Already have an account?{' '}
@@ -336,15 +466,22 @@ const styles = StyleSheet.create({
   },
   button: {
     minHeight: 56,
+    flexDirection: 'row',
     backgroundColor: C.primary,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 16,
   },
+  spinner: {
+    marginRight: 10,
+  },
   pressed: {
     opacity: 0.85,
     transform: [{ scale: 0.98 }],
+  },
+  disabled: {
+    opacity: 0.65,
   },
   buttonText: {
     color: C.white,

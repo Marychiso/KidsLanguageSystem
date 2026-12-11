@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -420,6 +421,7 @@ export default function FrenchFruitStory() {
   const { width } = useWindowDimensions();
   const compact = width < 420;
 
+  const storyCompletion = useStoryCompletion('french', 'fruits');
   const [page, setPage] = useState(0);
   const [speaking, setSpeaking] = useState(false);
   const [message, setMessage] = useState('');
@@ -646,14 +648,13 @@ export default function FrenchFruitStory() {
   }
 
   function finishStory() {
-    stopReading();
-    // Backend progress saving will be connected later.
-    openCategories();
+    void storyCompletion.finish(() => { readFollowingPages.current = false; return stopReading(); });
   }
 
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}

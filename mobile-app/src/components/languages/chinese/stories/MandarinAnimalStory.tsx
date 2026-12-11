@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -499,6 +500,7 @@ export default function MandarinAnimalStory() {
 }
 
 function MandarinAnimalStoryContent() {
+  const storyCompletion = useStoryCompletion('chinese', 'animals');
   const [page, setPage] = useState(0);
   const [speaking, setSpeaking] = useState(false);
   const [message, setMessage] = useState('');
@@ -780,13 +782,13 @@ function MandarinAnimalStoryContent() {
   }
 
   function finishStory() {
-    stopVoice();
-    openStories();
+    void storyCompletion.finish(() => { narrationEnabled.current = false; return stopVoice(); });
   }
 
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.panel}>

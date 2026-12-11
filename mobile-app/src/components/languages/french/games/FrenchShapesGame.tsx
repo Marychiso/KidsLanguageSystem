@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -220,6 +221,7 @@ function DraggablePiece(props: DraggablePieceProps) {
 }
 
 export default function FrenchShapesGame() {
+  const gameCompletion = useGameCompletion('FR', 'Shapes');
   const [phase, setPhase] = useState<Phase>('ready');
   const [level, setLevel] = useState(0);
   const [placed, setPlaced] = useState<string[]>([]);
@@ -325,6 +327,15 @@ export default function FrenchShapesGame() {
   }, [pause]);
 
   function begin(nextLevel: number) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'complete' && level === PUZZLES.length - 1 && finished) {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => begin(nextLevel));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     placements.current = { slots: [], pieces: [] };
     setLevel(nextLevel);
     setPlaced([]);
@@ -425,6 +436,14 @@ export default function FrenchShapesGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'complete' && level === PUZZLES.length - 1 && finished) {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     stopSpeech();
 
     if (router.canGoBack()) {
@@ -602,6 +621,7 @@ export default function FrenchShapesGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

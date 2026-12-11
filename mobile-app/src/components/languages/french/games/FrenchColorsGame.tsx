@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -236,6 +237,7 @@ function Balloon({
 }
 
 export default function FrenchColorsGame() {
+  const gameCompletion = useGameCompletion('FR', 'Colors');
   const [phase, setPhase] = useState<Phase>('ready');
   const [round, setRound] = useState(0);
   const [pops, setPops] = useState(0);
@@ -365,6 +367,15 @@ export default function FrenchColorsGame() {
   }, [stopSpeech]);
 
   function begin(nextRound: number, resetScore = false) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => begin(nextRound, resetScore));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     popsRef.current = 0;
     setRound(nextRound);
     setPops(0);
@@ -426,6 +437,14 @@ export default function FrenchColorsGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => goBack());
+        return;
+      }
+    }
+
     stopSpeech();
 
     if (router.canGoBack()) {
@@ -609,6 +628,7 @@ export default function FrenchColorsGame() {
           {!!audioMessage && <Text style={styles.feedback}>{audioMessage}</Text>}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

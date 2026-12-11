@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -191,6 +192,7 @@ function JumpingLetter({
 }
 
 export default function TurkishAlphabetStory() {
+  const storyCompletion = useStoryCompletion('turkish', 'alphabet');
   const [page, setPage] = useState(0);
   const [focused, setFocused] = useState(false);
   const [foreground, setForeground] = useState(isForeground);
@@ -419,6 +421,7 @@ export default function TurkishAlphabetStory() {
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView
         ref={scrollRef}
@@ -633,7 +636,7 @@ export default function TurkishAlphabetStory() {
               accessibilityRole="button"
               onPress={() => {
                 if (lastPage) {
-                  openStories();
+                  void storyCompletion.finish(() => { readFollowingPages.current = false; return stopNarration(); });
                 } else {
                   changePage(page + 1);
                 }

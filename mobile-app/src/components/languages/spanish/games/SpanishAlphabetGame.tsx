@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -203,6 +204,7 @@ function LetterTile(props: TileProps) {
 }
 
 export default function SpanishAlphabetGame() {
+  const gameCompletion = useGameCompletion('ES', 'Alphabet');
   const [phase, setPhase] = useState<Phase>('ready');
   const [station, setStation] = useState(0);
   const [choices, setChoices] = useState<string[]>([]);
@@ -414,6 +416,15 @@ export default function SpanishAlphabetGame() {
   }, [phase, station, boardWidth, reduceMotion, trainX, changePhase]);
 
   function begin(nextStation: number) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => begin(nextStation));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (nextStation < 0 || nextStation >= STATIONS.length) return;
 
     const nextLetters = STATIONS[nextStation];
@@ -521,6 +532,14 @@ export default function SpanishAlphabetGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => openGames());
+        return;
+      }
+    }
+
     stopSpeech();
     router.replace({
       pathname: '/mary/categories',
@@ -529,6 +548,14 @@ export default function SpanishAlphabetGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     stopSpeech();
 
     if (router.canGoBack()) {
@@ -767,6 +794,7 @@ export default function SpanishAlphabetGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

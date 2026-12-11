@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -243,6 +244,7 @@ function Celebration({ animate }: { animate: boolean }) {
 }
 
 export default function FrenchFruitGame() {
+  const gameCompletion = useGameCompletion('FR', 'Fruits');
   const { height: windowHeight } = useWindowDimensions();
   const fieldHeight = clamp(windowHeight - 300, 240, 460);
 
@@ -398,6 +400,15 @@ export default function FrenchFruitGame() {
   );
 
   function begin(next: Kind, reset = false) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => begin(next, reset));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     items.current = [];
     setDrops([]);
     spawnElapsed.current = 0;
@@ -418,6 +429,14 @@ export default function FrenchFruitGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => goBack());
+        return;
+      }
+    }
+
     pause();
 
     if (router.canGoBack()) {
@@ -755,6 +774,7 @@ export default function FrenchFruitGame() {
           {!!audioError && <Text style={styles.small}>{audioError}</Text>}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

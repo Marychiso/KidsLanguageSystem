@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -230,6 +231,7 @@ function LetterTile(props: TileProps) {
 }
 
 export default function TurkishAlphabetGame() {
+  const gameCompletion = useGameCompletion('TR', 'Alphabet');
   const [phase, setPhase] = useState<Phase>('ready');
   const [station, setStation] = useState(0);
   const [choices, setChoices] = useState<string[]>([]);
@@ -467,6 +469,15 @@ export default function TurkishAlphabetGame() {
   }
 
   function begin(nextStation: number) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => begin(nextStation));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (
       !focused.current ||
       !foreground.current ||
@@ -606,6 +617,14 @@ export default function TurkishAlphabetGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => openGames());
+        return;
+      }
+    }
+
     pauseIfNeeded();
 
     router.replace({
@@ -618,6 +637,14 @@ export default function TurkishAlphabetGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     pauseIfNeeded();
 
     if (router.canGoBack()) {
@@ -911,6 +938,7 @@ export default function TurkishAlphabetGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

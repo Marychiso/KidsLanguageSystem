@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -269,6 +270,7 @@ function MovingShape({
 }
 
 export default function TurkishShapesStory() {
+  const storyCompletion = useStoryCompletion('turkish', 'shapes');
   const [page, setPage] = useState(0);
   const [focused, setFocused] = useState(false);
   const [foreground, setForeground] = useState(
@@ -482,6 +484,7 @@ export default function TurkishShapesStory() {
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView
         ref={scrollRef}
@@ -692,7 +695,7 @@ export default function TurkishShapesStory() {
               accessibilityRole="button"
               onPress={() => {
                 if (page === pages.length - 1) {
-                  openStories();
+                  void storyCompletion.finish(() => { readFollowingPages.current = false; return stopNarration(); });
                 } else {
                   changePage(page + 1);
                 }

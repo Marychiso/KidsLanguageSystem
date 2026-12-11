@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -261,6 +262,7 @@ function HidingSpot({
 }
 
 export default function TurkishAnimalGame() {
+  const gameCompletion = useGameCompletion('TR', 'Animals');
   const dog = useAudioPlayer(
     require('../../../../../assets/sounds/dog.mp3'),
   );
@@ -492,6 +494,15 @@ export default function TurkishAnimalGame() {
   );
 
   function startGame() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => startGame());
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     const nextTargets = makeTargets();
 
     setTargets(nextTargets);
@@ -591,6 +602,14 @@ export default function TurkishAnimalGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => openGames());
+        return;
+      }
+    }
+
     void stopAudio();
 
     router.replace({
@@ -603,6 +622,14 @@ export default function TurkishAnimalGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     if (router.canGoBack()) {
       void stopAudio();
       router.back();
@@ -844,6 +871,7 @@ export default function TurkishAnimalGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

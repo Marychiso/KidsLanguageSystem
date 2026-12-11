@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -286,6 +287,7 @@ function Balloon({
 }
 
 export default function ColorsGame() {
+  const gameCompletion = useGameCompletion('EN', 'Colors');
   const [phase, setPhase] = useState<Phase>('ready');
   const [round, setRound] = useState(0);
   const [pops, setPops] = useState(0);
@@ -430,6 +432,15 @@ export default function ColorsGame() {
   }, [stopSpeech]);
 
   function begin(nextRound: number, resetScore = false) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => begin(nextRound, resetScore));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     popsRef.current = 0;
 
     setRound(nextRound);
@@ -499,6 +510,14 @@ export default function ColorsGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(score, () => goBack());
+        return;
+      }
+    }
+
     stopSpeech();
 
     if (router.canGoBack()) {
@@ -736,6 +755,7 @@ export default function ColorsGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

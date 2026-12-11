@@ -1,3 +1,4 @@
+import { useStoryCompletion, StoryCompletionFeedback } from '@/components/story-completion';
 import React, {
   useCallback,
   useEffect,
@@ -183,6 +184,7 @@ function JumpingLetter({
 }
 
 export default function SpanishAlphabetStory() {
+  const storyCompletion = useStoryCompletion('spanish', 'alphabet');
   const [page, setPage] = useState(0);
   const [focused, setFocused] = useState(false);
   const [foreground, setForeground] = useState(true);
@@ -436,6 +438,7 @@ export default function SpanishAlphabetStory() {
   return (
     <SafeAreaView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      <StoryCompletionFeedback completion={storyCompletion} />
 
       <ScrollView
         ref={scrollRef}
@@ -644,7 +647,7 @@ export default function SpanishAlphabetStory() {
               accessibilityRole="button"
               onPress={() => {
                 if (lastPage) {
-                  openStories();
+                  void storyCompletion.finish(() => { readFollowingPages.current = false; return stopNarration(); });
                 } else {
                   changePage(page + 1);
                 }

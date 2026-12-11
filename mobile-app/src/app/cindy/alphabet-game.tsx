@@ -22,6 +22,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Speech from 'expo-speech';
 
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeGame } from '@/services/progress';
+import { ApiError } from '@/services/api';
 
 type Phase =
   | 'ready'
@@ -58,17 +60,22 @@ function Button({
   title,
   onPress,
   secondary = false,
+  disabled = false,
 }: {
   title: string;
   onPress: () => void;
   secondary?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.button,
+        disabled && { opacity: 0.5 },
         secondary && styles.secondaryButton,
         pressed && { opacity: 0.75 },
       ]}
@@ -198,6 +205,23 @@ function LetterTile({
 
 export default function AlphabetGame() {
   const [phase, setPhase] = useState<Phase>('ready');
+  const [savingResult, setSavingResult] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [needsSignIn, setNeedsSignIn] = useState(false);
+
+  const savePending = useRef(false);
+  const resultSaved = useRef(false);
+  const mounted = useRef(false);
+  const visit = useRef(0);
+
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const [station, setStation] = useState(0);
   const [placed, setPlaced] = useState<string[]>([]);
   const [choices, setChoices] = useState<string[]>([]);
@@ -216,6 +240,7 @@ export default function AlphabetGame() {
   const voice = useRef<string | undefined>(undefined);
 
   const letters = STATIONS[station];
+
   const completedStation =
     phase === 'departing' ||
     phase === 'complete' ||
@@ -294,9 +319,11 @@ export default function AlphabetGame() {
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
+      visit.current += 1;
 
       return () => {
         focused.current = false;
+        visit.current += 1;
         stopSpeech();
 
         if (phaseRef.current === 'playing') {
@@ -358,6 +385,13 @@ export default function AlphabetGame() {
   }, [phase, reducedMotion, station, trainX, width]);
 
   function begin(nextStation: number) {
+    if (savePending.current) return;
+
+    if (nextStation === 0) {
+      resultSaved.current = false;
+      setSaveError('');
+    }
+
     stopSpeech();
     trainX.stopAnimation();
     trainX.setValue(0);
@@ -372,6 +406,7 @@ export default function AlphabetGame() {
     setMessage('Put the missing letters on the train.');
 
     changePhase('playing');
+
     say(
       `The train starts with ${STATIONS[nextStation][0]}. Add the missing letters.`,
     );
@@ -446,7 +481,84 @@ export default function AlphabetGame() {
     }
   }
 
+  async function finishGame(replay: boolean) {
+    if (
+      phaseRef.current !== 'won' ||
+      savePending.current ||
+      !focused.current
+    ) {
+      return;
+    }
+
+    savePending.current = true;
+    setSavingResult(true);
+    setSaveError('');
+    setNeedsSignIn(false);
+    stopSpeech();
+
+    const startedVisit = visit.current;
+
+    const isCurrent = () =>
+      mounted.current &&
+      focused.current &&
+      visit.current === startedVisit;
+
+    try {
+      if (!resultSaved.current) {
+        await completeGame({
+          languageCode: 'EN',
+          category: 'Alphabet',
+          score: STATIONS.length,
+        });
+
+        resultSaved.current = true;
+      }
+
+      if (!isCurrent()) return;
+
+      // Release the guard before starting a new journey.
+      savePending.current = false;
+
+      if (replay) {
+        begin(0);
+      } else {
+        router.replace({
+          pathname: '/mary/categories',
+          params: {
+            language: 'english',
+            activity: 'games',
+          },
+        });
+      }
+    } catch (error) {
+      if (isCurrent()) {
+        setNeedsSignIn(
+          error instanceof ApiError && error.status === 401,
+        );
+
+        setSaveError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to save your result. Please try again.',
+        );
+      }
+    } finally {
+      savePending.current = false;
+
+      if (mounted.current) {
+        setSavingResult(false);
+      }
+    }
+  }
+
   function goBack() {
+    if (savePending.current) return;
+
+    if (phaseRef.current === 'won') {
+      void finishGame(false);
+      return;
+    }
+
     stopSpeech();
 
     if (router.canGoBack()) {
@@ -454,12 +566,16 @@ export default function AlphabetGame() {
     } else {
       router.replace({
         pathname: '/mary/categories',
-        params: { language: 'english', activity: 'games' },
+        params: {
+          language: 'english',
+          activity: 'games',
+        },
       });
     }
   }
 
-  const showBoard = phase === 'playing' || phase === 'departing';
+  const showBoard =
+    phase === 'playing' || phase === 'departing';
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -472,7 +588,12 @@ export default function AlphabetGame() {
       >
         <View style={styles.panel}>
           <View style={styles.topBar}>
-            <Button title="← Back" onPress={goBack} secondary />
+            <Button
+              title="← Back"
+              onPress={goBack}
+              secondary
+              disabled={savingResult}
+            />
 
             <Text style={styles.score}>⭐ {stars}</Text>
 
@@ -524,19 +645,31 @@ export default function AlphabetGame() {
                   setWidth(event.nativeEvent.layout.width)
                 }
               >
-                <View pointerEvents="none" style={styles.scenery}>
+                <View
+                  pointerEvents="none"
+                  style={styles.scenery}
+                >
                   <Text style={styles.cloud}>☁️</Text>
                   <Text style={styles.stationSign}>🚉</Text>
                   <Text style={styles.cloud}>☁️</Text>
                 </View>
 
-                <View pointerEvents="none" style={styles.ground} />
-                <View pointerEvents="none" style={styles.rail} />
+                <View
+                  pointerEvents="none"
+                  style={styles.ground}
+                />
+
+                <View
+                  pointerEvents="none"
+                  style={styles.rail}
+                />
 
                 <Animated.View
                   style={[
                     styles.train,
-                    { transform: [{ translateX: trainX }] },
+                    {
+                      transform: [{ translateX: trainX }],
+                    },
                   ]}
                 >
                   {letters.map((letter, index) => {
@@ -587,7 +720,9 @@ export default function AlphabetGame() {
                               !filled && styles.emptyWindow,
                             ]}
                           >
-                            <Text style={styles.carriageLetter}>
+                            <Text
+                              style={styles.carriageLetter}
+                            >
                               {filled ? letter : '?'}
                             </Text>
                           </View>
@@ -605,7 +740,10 @@ export default function AlphabetGame() {
                   })}
                 </Animated.View>
 
-                <View pointerEvents="none" style={styles.tray}>
+                <View
+                  pointerEvents="none"
+                  style={styles.tray}
+                >
                   <Text style={styles.trayLabel}>
                     {phase === 'departing'
                       ? '✨ All aboard! ✨'
@@ -620,18 +758,25 @@ export default function AlphabetGame() {
                     <LetterTile
                       key={`${station}-${letter}-${width}`}
                       letter={letter}
-                      x={(width * (index + 1)) / (choices.length + 1)}
+                      x={
+                        (width * (index + 1)) /
+                        (choices.length + 1)
+                      }
                       selected={selected === letter}
                       enabled={phase === 'playing'}
                       onDragging={setDragging}
                       onSelect={() => {
                         setSelected(letter);
+
                         setMessage(
                           `Now tap the carriage for ${letter}.`,
                         );
+
                         say(letter);
                       }}
-                      onDrop={(x, y) => dropLetter(letter, x, y)}
+                      onDrop={(x, y) =>
+                        dropLetter(letter, x, y)
+                      }
                     />
                   );
                 })}
@@ -666,7 +811,10 @@ export default function AlphabetGame() {
           {phase === 'paused' && (
             <View style={styles.card}>
               <Text style={styles.hero}>🚉</Text>
-              <Text style={styles.heading}>Rest at the station</Text>
+
+              <Text style={styles.heading}>
+                Rest at the station
+              </Text>
 
               <Button
                 title="Keep playing →"
@@ -716,13 +864,43 @@ export default function AlphabetGame() {
                 ⭐ ⭐ ⭐
               </Text>
 
+              {!!saveError && (
+                <Text
+                  style={styles.description}
+                  accessibilityLiveRegion="polite"
+                >
+                  {saveError} Your result has not been confirmed.
+                  Use either button below to retry.
+                </Text>
+              )}
+
+              {needsSignIn && (
+                <Button
+                  title="Sign in"
+                  onPress={() => router.push('/cindy/login')}
+                />
+              )}
+
+              {savingResult && (
+                <Text
+                  style={styles.description}
+                  accessibilityLiveRegion="polite"
+                >
+                  Saving your result...
+                </Text>
+              )}
+
               <Button
                 title="Travel again ↻"
-                onPress={() => begin(0)}
+                onPress={() => {
+                  void finishGame(true);
+                }}
+                disabled={savingResult}
               />
 
               <Button
                 title="Back to games"
+                disabled={savingResult}
                 onPress={goBack}
                 secondary
               />

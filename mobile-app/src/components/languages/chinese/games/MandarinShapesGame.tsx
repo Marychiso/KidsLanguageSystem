@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -371,6 +372,7 @@ function DraggablePiece(props: DraggablePieceProps) {
 }
 
 export default function MandarinShapesGame() {
+  const gameCompletion = useGameCompletion('ZH', 'Shapes');
   const [phase, setPhase] = useState<Phase>('ready');
   const [level, setLevel] = useState(0);
   const [placed, setPlaced] = useState<string[]>([]);
@@ -541,6 +543,15 @@ export default function MandarinShapesGame() {
   );
 
   function begin(nextLevel: number) {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'complete' && level === PUZZLES.length - 1 && finished) {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => begin(nextLevel));
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (
       !focused.current ||
       !foreground.current ||
@@ -686,6 +697,14 @@ export default function MandarinShapesGame() {
   }
 
   function openGames() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'complete' && level === PUZZLES.length - 1 && finished) {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => openGames());
+        return;
+      }
+    }
+
     pause();
 
     router.replace({
@@ -698,6 +717,14 @@ export default function MandarinShapesGame() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'complete' && level === PUZZLES.length - 1 && finished) {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     pause();
 
     if (router.canGoBack()) {
@@ -981,6 +1008,7 @@ export default function MandarinShapesGame() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }

@@ -1,3 +1,4 @@
+import { useGameCompletion } from '@/components/game-completion';
 import React, {
   useCallback,
   useEffect,
@@ -306,6 +307,7 @@ export default function RussianAnimalGame() {
 }
 
 function RussianAnimalGameContent() {
+  const gameCompletion = useGameCompletion('RU', 'Animals');
   const dog = useAudioPlayer(
     require('../../../../../assets/sounds/dog.mp3')
   );
@@ -556,6 +558,15 @@ function RussianAnimalGameContent() {
   );
 
   function startGame() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => startGame());
+        return;
+      }
+    }
+    gameCompletion.reset();
+
     if (!focused.current || !foreground.current) return;
 
     const nextTargets = makeTargets();
@@ -687,6 +698,14 @@ function RussianAnimalGameContent() {
   }
 
   function goBack() {
+    if (gameCompletion.isBusy()) return;
+    if (phaseRef.current === 'won') {
+      if (!gameCompletion.isSaved()) {
+        void gameCompletion.finish(stars, () => goBack());
+        return;
+      }
+    }
+
     void stopAudio();
     leaveScreen();
   }
@@ -933,6 +952,7 @@ function RussianAnimalGameContent() {
           )}
         </View>
       </ScrollView>
+    {gameCompletion.feedback}
     </SafeAreaView>
   );
 }
