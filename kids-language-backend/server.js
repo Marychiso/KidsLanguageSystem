@@ -1,45 +1,76 @@
-const express = require("express");  //bring express into the file
-const mongoose = require("mongoose"); //bring mongoose so teh server can talk to MongoDB
-const dotenv = require("dotenv");  //let server read values from env
-const cors = require("cors");  //alow frontend to communicate with backend
+
+const express = require("express");
+const mongoose = require("mongoose");
+const dotenv = require("dotenv");
+const cors = require("cors");
+const dns = require("node:dns");
 
 dotenv.config();
 
-const app = express();  //create express app
+// Configure DNS before MongoDB attempts its SRV lookup.
+// Each developer can configure this locally in their .env file.
+const dnsServers = (process.env.DNS_SERVERS || "")
+  .split(",")
+  .map((server) => server.trim())
+  .filter(Boolean);
 
-// middlewaree
-app.use(cors()); //allow outside requests to come in
+if (dnsServers.length > 0) {
+  dns.setServers(dnsServers);
+  console.log("Custom DNS servers configured:", dnsServers);
+}
+
+const app = express();
+
+app.use(cors());
 app.use(express.json());
 
-// connect MongoDB
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log("MongoDB connected successfully"))
-  .catch((err) => console.log("MongoDB error:", err));
+// API routes
+const userRoutes = require("./routes/userRoutes");
+const languageRoutes = require("./routes/languageRoutes");
+const lessonRoutes = require("./routes/lessonRoutes");
 
-const userRoutes = require("./routes/userRoutes"); //load user routes
-const languageRoutes = require("./routes/languageRoutes"); //load language routes
-const lessonRoutes = require("./routes/lessonRoutes"); //load lesson routes
-
-console.log("userRoutes type:", typeof userRoutes);
-console.log("languageRoutes type:", typeof languageRoutes);
-console.log("lessonRoutes type:", typeof lessonRoutes);
-
-app.use("/api/users", userRoutes); //connect user routes
-app.use("/api/languages", languageRoutes); //connect language routes
-app.use("/api/lessons", lessonRoutes); //connect lesson routes
+app.use("/api/users", userRoutes);
+app.use("/api/languages", languageRoutes);
+app.use("/api/lessons", lessonRoutes);
 app.use("/api/stories", require("./routes/storyRoutes"));
 app.use("/api/quizzes", require("./routes/quizRoutes"));
 app.use("/api/games", require("./routes/gameRoutes"));
 app.use("/api/progress", require("./routes/progressRoutes"));
 app.use("/api/badges", require("./routes/badgeRoutes"));
 
-// test route
+// Backend health-check route
 app.get("/", (req, res) => {
-  res.send("API is running...");
+  res.json({
+    message: "Kids Language Learning API is running",
+    database: mongoose.connection.readyState === 1
+      ? "connected"
+      : "disconnected"
+  });
 });
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+// Connect to MongoDB BEFORE accepting requests.
+async function startServer() {
+  try {
+    if (!process.env.MONGO_URI) {
+      throw new Error("MONGO_URI is missing from environment configuration.");
+    }
+
+    await mongoose.connect(process.env.MONGO_URI, {
+      serverSelectionTimeoutMS: 15000
+    });
+
+    console.log("MongoDB connected successfully");
+
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+
+  } catch (error) {
+    console.error("Backend startup failed:", error.message);
+    process.exit(1);
+  }
+}
+
+startServer();

@@ -1,3 +1,4 @@
+
 /**
  * Learn more about light and dark modes:
  * https://docs.expo.dev/guides/color-schemes/
@@ -8,7 +9,9 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export function useTheme() {
   const scheme = useColorScheme();
-  const theme = scheme === 'unspecified' ? 'light' : scheme;
+
+  // Use light mode when the device has no selected colour scheme.
+  const theme = scheme === 'dark' ? 'dark' : 'light';
 
   return Colors[theme];
 }
