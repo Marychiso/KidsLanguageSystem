@@ -283,7 +283,7 @@ export default function TurkishShapesStory() {
   const active = useRef(false);
   const requestId = useRef(0);
   const readFollowingPages = useRef(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const stopNarration = useCallback(() => {
     requestId.current += 1;
