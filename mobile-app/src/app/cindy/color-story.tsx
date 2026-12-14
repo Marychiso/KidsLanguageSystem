@@ -254,7 +254,7 @@ function StoryScene({
         height="100%"
         viewBox="0 0 400 270"
         preserveAspectRatio="none"
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
       >
         <Rect width="400" height="270" fill="#D7F0FF" />
         <Circle cx="340" cy="45" r="24" fill="#FFE08A" />

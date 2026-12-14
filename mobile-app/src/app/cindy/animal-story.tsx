@@ -358,7 +358,7 @@ function ParkScene({
         height="100%"
         viewBox="0 0 400 340"
         preserveAspectRatio="xMidYMid slice"
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
       >
         <Rect width="400" height="340" fill="#CDEEFF" />
 

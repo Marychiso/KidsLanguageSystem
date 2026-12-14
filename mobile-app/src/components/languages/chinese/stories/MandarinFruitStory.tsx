@@ -368,7 +368,7 @@ function GardenScene({
         height="100%"
         viewBox="0 0 400 270"
         preserveAspectRatio="none"
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
       >
         <Rect width="400" height="270" fill="#D9F1FF" />
         <Circle cx="54" cy="45" r="25" fill="#FFE18A" />

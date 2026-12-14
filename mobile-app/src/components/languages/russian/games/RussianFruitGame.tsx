@@ -1341,7 +1341,7 @@ const styles = StyleSheet.create({
     borderColor: '#C3DDE5',
   },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(239,247,252,0.92)',
   },
   modalScroll: {
