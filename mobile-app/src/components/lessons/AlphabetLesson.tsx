@@ -1,6 +1,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   Animated,
   Pressable,
   ScrollView,
@@ -11,12 +13,17 @@ import {
 import * as Speech from 'expo-speech';
 
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeLesson } from '@/services/progress';
 
 type AlphabetLessonProps = {
   onExit: () => void;
 };
 
-// Same alphabet and example words used on the website
+// Actual English Alphabet lesson ID from MongoDB.
+const LESSON_ID = '69e4a53dab24f2e38d893ee4';
+const LESSON_TITLE = 'Alphabet Lesson';
+
+// Same alphabet and example words used on the website.
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 const words: Record<string, string> = {
@@ -92,22 +99,25 @@ export default function AlphabetLesson({
     string | null
   >(null);
 
-  const [viewedLetters, setViewedLetters] = useState<
-    string[]
-  >([]);
+  const [viewedLetters, setViewedLetters] = useState<string[]>(
+    []
+  );
 
+  const [isSaving, setIsSaving] = useState(false);
+
+  const saveInProgress = useRef(false);
   const scaleValue = useRef(new Animated.Value(1)).current;
 
   const lessonCompleted = viewedLetters.length >= 5;
 
-  // Stop speech when leaving the component
+  // Stop speech when leaving the component.
   useEffect(() => {
     return () => {
       void Speech.stop().catch(() => {});
     };
   }, []);
 
-  // Animate the selected letter
+  // Animate the selected letter.
   useEffect(() => {
     if (!selectedLetter) {
       scaleValue.setValue(1);
@@ -124,7 +134,7 @@ export default function AlphabetLesson({
     }).start();
   }, [selectedLetter, scaleValue]);
 
-  // Pronounce the chosen letter and example word
+  // Pronounce the chosen letter and example word.
   async function speakLetter(letter: string) {
     const sentence = `${letter} is for ${words[letter]}`;
 
@@ -141,7 +151,7 @@ export default function AlphabetLesson({
     }
   }
 
-  // Open the selected letter
+  // Open the selected letter.
   function handleLetterPress(letter: string) {
     setSelectedLetter(letter);
 
@@ -156,16 +166,65 @@ export default function AlphabetLesson({
     void speakLetter(letter);
   }
 
-  // Return to the alphabet grid
+  // Return to the alphabet grid.
   function backToGrid() {
     void Speech.stop().catch(() => {});
     setSelectedLetter(null);
   }
 
-  // Exit the lesson
-  function handleFinish() {
+  // Leave without marking the lesson completed.
+  function handleExit() {
+    if (saveInProgress.current) return;
+
     void Speech.stop().catch(() => {});
     onExit();
+  }
+
+  // Save completed lesson to the signed-in learner's account.
+  async function handleFinish() {
+    if (saveInProgress.current) return;
+
+    if (!lessonCompleted) {
+      Alert.alert(
+        'Keep Exploring! ⭐',
+        `You have explored ${viewedLetters.length} different letters. Explore at least 5 letters before completing this lesson.`
+      );
+      return;
+    }
+
+    saveInProgress.current = true;
+    setIsSaving(true);
+
+    try {
+      await Speech.stop();
+
+      await completeLesson(LESSON_ID, LESSON_TITLE);
+
+      Alert.alert(
+        'Amazing Work! 🎉',
+        'Your Alphabet Lesson has been completed and your progress has been saved!',
+        [
+          {
+            text: 'Continue',
+            onPress: onExit,
+          },
+        ],
+        { cancelable: false }
+      );
+    } catch (error) {
+      console.error('Alphabet lesson progress error:', error);
+
+      Alert.alert(
+        'Unable to Save Progress',
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.',
+        [{ text: 'Try Again' }]
+      );
+    } finally {
+      saveInProgress.current = false;
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -178,9 +237,10 @@ export default function AlphabetLesson({
         <>
           {/* Back to categories */}
           <Pressable
-            onPress={handleFinish}
+            onPress={handleExit}
             accessibilityRole="button"
             style={styles.backButton}
+            disabled={isSaving}
           >
             <Text style={styles.backText}>
               ← Go Back
@@ -214,8 +274,7 @@ export default function AlphabetLesson({
           {/* Alphabet grid */}
           <View style={styles.alphabetGrid}>
             {alphabet.map((letter, index) => {
-              const hasViewed =
-                viewedLetters.includes(letter);
+              const hasViewed = viewedLetters.includes(letter);
 
               return (
                 <Pressable
@@ -223,6 +282,7 @@ export default function AlphabetLesson({
                   accessibilityRole="button"
                   accessibilityLabel={`Learn letter ${letter}`}
                   onPress={() => handleLetterPress(letter)}
+                  disabled={isSaving}
                   style={({ pressed }) => [
                     styles.letterButton,
                     {
@@ -281,14 +341,28 @@ export default function AlphabetLesson({
             </Text>
           </View>
 
+          {/* Finish and save */}
           <Pressable
             onPress={handleFinish}
             accessibilityRole="button"
-            style={styles.finishButton}
+            disabled={isSaving}
+            style={[
+              styles.finishButton,
+              isSaving && styles.disabledButton,
+            ]}
           >
-            <Text style={styles.finishText}>
-              Finish Lesson ✓
-            </Text>
+            {isSaving ? (
+              <View style={styles.loadingRow}>
+                <ActivityIndicator color={C.white} />
+                <Text style={styles.finishText}>
+                  Saving Progress...
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.finishText}>
+                Finish Lesson ✓
+              </Text>
+            )}
           </Pressable>
         </>
       ) : (
@@ -333,9 +407,7 @@ export default function AlphabetLesson({
             </Text>
 
             <Pressable
-              onPress={() =>
-                void speakLetter(selectedLetter)
-              }
+              onPress={() => void speakLetter(selectedLetter)}
               accessibilityRole="button"
               accessibilityLabel="Hear pronunciation again"
               style={({ pressed }) => [
@@ -538,6 +610,17 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     alignItems: 'center',
     marginBottom: 12,
+  },
+
+  disabledButton: {
+    opacity: 0.7,
+  },
+
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
   },
 
   finishText: {

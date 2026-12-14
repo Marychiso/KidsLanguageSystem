@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 
 import {
+  Alert,
   Animated,
   Pressable,
   ScrollView,
@@ -17,6 +18,7 @@ import {
 
 import * as Speech from 'expo-speech';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeQuiz } from '@/services/progress';
 
 type AlphabetQuizProps = {
   onExit: () => void;
@@ -33,6 +35,10 @@ const MEDIUM_LETTERS = [
 ];
 
 const REQUIRED_MEDIUM_ANSWERS = 5;
+
+// English Alphabet Quiz record in the MongoDB quiz catalogue.
+const QUIZ_ID = '69f62fcfc33c6fd106aaa703';
+const QUIZ_TITLE = 'Alphabet Quiz';
 
 // Pause before announcing each question.
 const QUESTION_DELAY_MS = 1800;
@@ -102,6 +108,16 @@ export default function AlphabetQuiz({
   const [mediumCorrect, setMediumCorrect] =
     useState(0);
 
+  // Wrong attempts reduce the points earned for this attempt.
+  const [incorrectAttempts, setIncorrectAttempts] =
+    useState(0);
+
+  const [saveStatus, setSaveStatus] = useState<
+    'idle' | 'saving' | 'saved' | 'error'
+  >('idle');
+  const [saveError, setSaveError] = useState('');
+  const [saveRetry, setSaveRetry] = useState(0);
+
   const [feedback, setFeedback] =
     useState('');
 
@@ -141,6 +157,9 @@ export default function AlphabetQuiz({
 
   const speechGeneration =
     useRef(0);
+
+  // Prevent duplicate requests if the completion effect reruns.
+  const saveAttempted = useRef(false);
 
   const easyTarget =
     EASY_LETTERS[easyIndex];
@@ -265,6 +284,42 @@ export default function AlphabetQuiz({
       ? `Tap ${currentTarget}`
       : `Find ${currentTarget}`;
 
+  const maximumCorrectAnswers =
+    EASY_LETTERS.length + REQUIRED_MEDIUM_ANSWERS;
+  const earnedScore = Math.max(
+    0,
+    maximumCorrectAnswers - incorrectAttempts
+  );
+
+  // Save the completed attempt once. The backend upserts by learner and quiz,
+  // so replaying updates the same progress record rather than creating duplicates.
+  useEffect(() => {
+    if (stage !== 'complete' || saveAttempted.current) {
+      return;
+    }
+
+    saveAttempted.current = true;
+    setSaveStatus('saving');
+    setSaveError('');
+
+    void completeQuiz({
+      quizId: QUIZ_ID,
+      title: QUIZ_TITLE,
+      score: earnedScore,
+    })
+      .then(() => {
+        setSaveStatus('saved');
+      })
+      .catch((error) => {
+        setSaveStatus('error');
+        setSaveError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to save your quiz result. Please try again.'
+        );
+      });
+  }, [stage, earnedScore, saveRetry]);
+
   // NEW:
   // First show "Get ready..."
   // After 1.8 seconds, reveal and narrate the question.
@@ -367,6 +422,7 @@ export default function AlphabetQuiz({
     animateLetter();
 
     if (letter !== easyTarget) {
+      setIncorrectAttempts((previous) => previous + 1);
       setFeedback('❌ Try again!');
       setFeedbackType('wrong');
 
@@ -421,6 +477,7 @@ export default function AlphabetQuiz({
     setMediumLetters(shuffled);
     setTargetLetter(pickTarget(shuffled));
     setMediumCorrect(0);
+    setIncorrectAttempts(0);
     setAnswerLocked(false);
     setQuestionReady(false);
     setQuestionVisible(false);
@@ -442,6 +499,7 @@ export default function AlphabetQuiz({
     animateLetter();
 
     if (letter !== targetLetter) {
+      setIncorrectAttempts((previous) => previous + 1);
       setFeedback('❌ Try again!');
       setFeedbackType('wrong');
 
@@ -510,7 +568,11 @@ export default function AlphabetQuiz({
     setEasyIndex(0);
     setEasyComplete(false);
     setMediumCorrect(0);
+    setIncorrectAttempts(0);
     setTargetLetter('D');
+    saveAttempted.current = false;
+    setSaveStatus('idle');
+    setSaveError('');
     setMediumLetters(MEDIUM_LETTERS);
 
     setAnswerLocked(false);
@@ -522,11 +584,43 @@ export default function AlphabetQuiz({
   }
 
   function finishQuiz() {
+  if (stage !== 'complete') {
     clearRoundTimer();
     stopNarration();
-
     onExit();
+    return;
   }
+
+  if (saveStatus === 'saving' || saveStatus === 'idle') {
+    Alert.alert(
+      'Please wait',
+      'Your quiz result is still being saved. Please wait a moment.'
+    );
+    return;
+  }
+
+  if (saveStatus === 'error') {
+    Alert.alert(
+      'Progress not saved',
+      'Your quiz result could not be saved. Please use Try Saving Again before leaving.'
+    );
+    return;
+  }
+
+  stopNarration();
+
+  Alert.alert(
+    '🎉 Quiz Completed!',
+    `Amazing work! Your Alphabet Quiz has been completed and your progress has been saved.\n\nYour score: ${earnedScore}/${maximumCorrectAnswers}`,
+    [
+      {
+        text: 'OK',
+        onPress: onExit,
+      },
+    ],
+    { cancelable: false }
+  );
+}
 
   const letters =
     stage === 'easy'
@@ -611,6 +705,33 @@ export default function AlphabetQuiz({
               and found five letters in the
               medium level!
             </Text>
+
+            <Text style={styles.completeDescription}>
+              Score: {earnedScore} / {maximumCorrectAnswers}
+            </Text>
+
+            <Text style={styles.saveStatusText}>
+              {saveStatus === 'saving'
+                ? 'Saving your progress...'
+                : saveStatus === 'saved'
+                  ? '✓ Your quiz progress has been saved!'
+                  : saveStatus === 'error'
+                    ? saveError
+                    : 'Preparing your result...'}
+            </Text>
+
+            {saveStatus === 'error' && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  saveAttempted.current = false;
+                  setSaveRetry((previous) => previous + 1);
+                }}
+                style={styles.retrySaveButton}
+              >
+                <Text style={styles.retrySaveText}>Try Saving Again</Text>
+              </Pressable>
+            )}
 
             <Text style={styles.stars}>
               ⭐ ⭐ ⭐
@@ -758,7 +879,7 @@ export default function AlphabetQuiz({
                     disabled={
                       answerLocked ||
                       !questionReady ||
-                      easyComplete
+                      (stage === 'easy' && easyComplete)
                     }
                     onPress={() =>
                       stage === 'easy'
@@ -1121,5 +1242,28 @@ const styles = StyleSheet.create({
   stars: {
     fontSize: 35,
     marginTop: 20,
+  },
+
+  saveStatusText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: C.text,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginTop: 16,
+  },
+
+  retrySaveButton: {
+    backgroundColor: C.primary,
+    borderRadius: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    marginTop: 14,
+  },
+
+  retrySaveText: {
+    color: C.white,
+    fontSize: 14,
+    fontWeight: '800',
   },
 });

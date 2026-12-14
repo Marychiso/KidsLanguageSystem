@@ -9,6 +9,8 @@ import {
 } from 'react-native';
 import * as Speech from 'expo-speech';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { apiRequest } from '@/services/api';
+import { completeQuiz } from '@/services/progress';
 
 type Props = { onExit: () => void };
 type Stage = 'sounds' | 'clues' | 'parade' | 'complete';
@@ -72,6 +74,9 @@ export default function FrenchAnimalsQuiz({ onExit }: Props) {
   const [chosen, setChosen] = useState<AnimalName | null>(null);
   const [feedback, setFeedback] = useState('');
   const [soundOn, setSoundOn] = useState(true);
+  const [progressStatus, setProgressStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [progressError, setProgressError] = useState('');
+  const [saveAttempt, setSaveAttempt] = useState(0);
 
   const soundOnRef = useRef(true);
   const voiceRef = useRef<string | undefined>(undefined);
@@ -126,6 +131,96 @@ export default function FrenchAnimalsQuiz({ onExit }: Props) {
     clearAdvance();
     stopSpeaking();
   }, [clearAdvance, stopSpeaking]);
+
+  // Save the completed French Animals Quiz to the child's progress.
+  // The congratulations screen is shown immediately; saving happens in the background.
+  useEffect(() => {
+    if (stage !== 'complete') return;
+
+    let active = true;
+
+    async function saveQuizProgress() {
+      setProgressStatus('saving');
+      setProgressError('');
+
+      try {
+        const catalogue = await apiRequest<unknown>('/quizzes');
+        const records = Array.isArray(catalogue)
+          ? catalogue
+          : catalogue &&
+              typeof catalogue === 'object' &&
+              Array.isArray((catalogue as { value?: unknown[] }).value)
+            ? (catalogue as { value: unknown[] }).value
+            : [];
+
+        const frenchAnimalsQuiz = records.find((item) => {
+          if (!item || typeof item !== 'object') return false;
+
+          const quiz = item as {
+            _id?: unknown;
+            title?: unknown;
+            category?: unknown;
+            languageId?: unknown;
+          };
+
+          const language = quiz.languageId;
+          if (!language || typeof language !== 'object') return false;
+
+          const languageDetails = language as {
+            name?: unknown;
+            code?: unknown;
+          };
+
+          const languageName = String(languageDetails.name ?? '').toLowerCase();
+          const languageCode = String(languageDetails.code ?? '').toLowerCase();
+          const category = String(quiz.category ?? '').toLowerCase();
+
+          return (
+            (languageName === 'french' || languageCode === 'fr') &&
+            category === 'animals' &&
+            typeof quiz._id === 'string' &&
+            typeof quiz.title === 'string'
+          );
+        }) as {
+          _id: string;
+          title: string;
+        } | undefined;
+
+        if (!frenchAnimalsQuiz) {
+          throw new Error(
+            'The French Animals Quiz was not found in the server catalogue.'
+          );
+        }
+
+        // 3 sound questions + 3 clue questions + 3 parade rounds.
+        const finalScore =
+          SOUND_QUESTIONS.length + CLUE_QUESTIONS.length + PARADE_ROUNDS;
+
+        await completeQuiz({
+          quizId: frenchAnimalsQuiz._id,
+          title: frenchAnimalsQuiz.title,
+          score: finalScore,
+        });
+
+        if (active) setProgressStatus('saved');
+      } catch (error) {
+        if (active) {
+          setProgressStatus('error');
+          setProgressError(
+            error instanceof Error
+              ? error.message
+              : 'We could not save your quiz progress. Please try again.'
+          );
+        }
+      }
+    }
+
+    void saveQuizProgress();
+
+    return () => {
+      active = false;
+    };
+  }, [stage, saveAttempt]);
 
   const currentQuestion = stage === 'sounds'
     ? `Quel animal fait ${SOUND_QUESTIONS[soundIndex].sound}`
@@ -292,12 +387,57 @@ export default function FrenchAnimalsQuiz({ onExit }: Props) {
             </Text>
             <Text style={styles.translation}>You completed all three animal challenges!</Text>
             <Text style={styles.stars}>⭐ ⭐ ⭐</Text>
+            <View
+              style={[
+                styles.saveStatusCard,
+                progressStatus === 'saved' && styles.saveStatusSuccess,
+                progressStatus === 'error' && styles.saveStatusError,
+              ]}
+            >
+              {progressStatus === 'saving' && (
+                <Text style={styles.saveStatusText}>
+                  ⏳ Saving your progress...
+                </Text>
+              )}
+              {progressStatus === 'saved' && (
+                <Text style={styles.saveStatusSuccessText}>
+                  ✅ Success! Your quiz progress has been saved!
+                </Text>
+              )}
+              {progressStatus === 'error' && (
+                <>
+                  <Text style={styles.saveStatusErrorText}>
+                    ⚠️ Your progress could not be saved.
+                  </Text>
+                  <Text style={styles.saveErrorDetails}>
+                    {progressError}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setSaveAttempt(value => value + 1)}
+                    style={styles.retryButton}
+                  >
+                    <Text style={styles.retryButtonText}>Try Again</Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
           </View>
           <Pressable style={styles.mainButton} onPress={replay}>
             <Text style={styles.mainButtonText}>🔄 Rejouer</Text>
           </Pressable>
-          <Pressable style={styles.finishButton} onPress={back}>
-            <Text style={styles.finishButtonText}>Terminer ✓</Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={progressStatus === 'saving'}
+            style={[
+              styles.finishButton,
+              progressStatus === 'saving' && styles.disabled,
+            ]}
+            onPress={back}
+          >
+            <Text style={styles.finishButtonText}>
+              {progressStatus === 'saving' ? 'Enregistrement...' : 'Terminer ✓'}
+            </Text>
           </Pressable>
         </>
       ) : (
@@ -421,6 +561,15 @@ const styles = StyleSheet.create({
   completeDescription: { fontSize: 17, fontWeight: '700', color: C.text, textAlign: 'center', lineHeight: 25 },
   translation: { fontSize: 15, color: C.textSecondary, textAlign: 'center', lineHeight: 22, marginTop: 10 },
   stars: { fontSize: 34, marginTop: 21 },
+  saveStatusCard: { width: '100%', marginTop: 20, padding: 15, borderRadius: 18, backgroundColor: '#E9E1FF', alignItems: 'center' },
+  saveStatusSuccess: { backgroundColor: '#DDF7E5' },
+  saveStatusError: { backgroundColor: '#FFE5E5' },
+  saveStatusText: { color: C.text, fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  saveStatusSuccessText: { color: '#176B38', fontSize: 15, fontWeight: '800', textAlign: 'center', lineHeight: 23 },
+  saveStatusErrorText: { color: '#A52A2A', fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  saveErrorDetails: { color: C.text, fontSize: 13, textAlign: 'center', lineHeight: 20, marginTop: 8 },
+  retryButton: { backgroundColor: C.primary, borderRadius: 14, paddingHorizontal: 20, paddingVertical: 11, marginTop: 12 },
+  retryButtonText: { color: C.white, fontSize: 14, fontWeight: '800' },
   mainButton: { backgroundColor: C.primary, borderRadius: 18, padding: 17, alignItems: 'center', marginBottom: 15 },
   mainButtonText: { color: C.white, fontSize: 16, fontWeight: '800' },
   finishButton: { backgroundColor: C.blue, borderRadius: 18, padding: 16, alignItems: 'center' },

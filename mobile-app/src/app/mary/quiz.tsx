@@ -1,6 +1,5 @@
 
 import React from 'react';
-
 import {
   View,
   Text,
@@ -15,15 +14,24 @@ import {
 } from 'expo-router';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
-
 import { LearningColors as C } from '@/constants/learning-theme';
 
-// All five English quizzes
+// English quizzes
 import AlphabetQuiz from '@/components/quizzes/AlphabetQuiz';
 import AnimalsQuiz from '@/components/quizzes/AnimalsQuiz';
 import ColorsQuiz from '@/components/quizzes/ColorsQuiz';
 import FruitsQuiz from '@/components/quizzes/FruitsQuiz';
 import ShapesQuiz from '@/components/quizzes/ShapesQuiz';
+
+// French quizzes
+import FrenchAlphabetQuiz from '@/components/languages/french/quizzes/FrenchAlphabetQuiz';
+
+// Russian quizzes
+import RussianAlphabetQuiz from '@/components/languages/russian/quizzes/RussianAlphabetQuiz';
+import RussianAnimalsQuiz from '@/components/languages/russian/quizzes/RussianAnimalsQuiz';
+import RussianColorsQuiz from '@/components/languages/russian/quizzes/RussianColorsQuiz';
+import RussianFruitsQuiz from '@/components/languages/russian/quizzes/RussianFruitsQuiz';
+import RussianShapesQuiz from '@/components/languages/russian/quizzes/RussianShapesQuiz';
 
 const categoryNames: Record<string, string> = {
   alphabet: 'Alphabet',
@@ -39,7 +47,7 @@ const languageNames: Record<string, string> = {
   turkish: 'Turkish',
   spanish: 'Spanish',
   chinese: 'Chinese',
-  swahili: 'Swahili',
+  russian: 'Russian',
 };
 
 export default function QuizScreen() {
@@ -58,13 +66,9 @@ export default function QuizScreen() {
       ? params.category.toLowerCase()
       : '';
 
-  const languageName =
-    languageNames[languageId] ?? 'Language';
+  const languageName = languageNames[languageId] ?? 'Language';
+  const categoryName = categoryNames[categoryId] ?? 'Quiz';
 
-  const categoryName =
-    categoryNames[categoryId] ?? 'Quiz';
-
-  // Return to the quiz categories.
   function handleBack() {
     if (router.canGoBack()) {
       router.back();
@@ -79,77 +83,64 @@ export default function QuizScreen() {
     }
   }
 
-  // English Alphabet Quiz
-  if (
-    languageId === 'english' &&
-    categoryId === 'alphabet'
-  ) {
+  const screenProps = {
+    onExit: handleBack,
+  };
+
+  // RUSSIAN QUIZZES
+  if (languageId === 'russian') {
+    const russianQuizzes: Record<string, React.ComponentType<{ onExit: () => void }>> = {
+      alphabet: RussianAlphabetQuiz,
+      animals: RussianAnimalsQuiz,
+      colors: RussianColorsQuiz,
+      fruits: RussianFruitsQuiz,
+      shapes: RussianShapesQuiz,
+    };
+
+    const RussianQuiz = russianQuizzes[categoryId];
+
+    if (RussianQuiz) {
+      return (
+        <SafeAreaView style={styles.container}>
+          <Stack.Screen options={{ headerShown: false }} />
+          <RussianQuiz {...screenProps} />
+        </SafeAreaView>
+      );
+    }
+  }
+
+  // FRENCH ALPHABET
+  if (languageId === 'french' && categoryId === 'alphabet') {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
-
-        <AlphabetQuiz onExit={handleBack} />
+        <FrenchAlphabetQuiz onExit={handleBack} />
       </SafeAreaView>
     );
   }
 
-  // English Animals Quiz
-  if (
-    languageId === 'english' &&
-    categoryId === 'animals'
-  ) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ headerShown: false }} />
+  // ENGLISH QUIZZES
+  const englishQuizzes: Record<string, React.ComponentType<{ onExit: () => void }>> = {
+    alphabet: AlphabetQuiz,
+    animals: AnimalsQuiz,
+    colors: ColorsQuiz,
+    fruits: FruitsQuiz,
+    shapes: ShapesQuiz,
+  };
 
-        <AnimalsQuiz onExit={handleBack} />
-      </SafeAreaView>
-    );
+  if (languageId === 'english') {
+    const EnglishQuiz = englishQuizzes[categoryId];
+
+    if (EnglishQuiz) {
+      return (
+        <SafeAreaView style={styles.container}>
+          <Stack.Screen options={{ headerShown: false }} />
+          <EnglishQuiz {...screenProps} />
+        </SafeAreaView>
+      );
+    }
   }
 
-  // English Colors Quiz
-  if (
-    languageId === 'english' &&
-    categoryId === 'colors'
-  ) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ headerShown: false }} />
-
-        <ColorsQuiz onExit={handleBack} />
-      </SafeAreaView>
-    );
-  }
-
-  // English Fruits Quiz
-  if (
-    languageId === 'english' &&
-    categoryId === 'fruits'
-  ) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ headerShown: false }} />
-
-        <FruitsQuiz onExit={handleBack} />
-      </SafeAreaView>
-    );
-  }
-
-  // NEW: English Shapes Quiz
-  if (
-    languageId === 'english' &&
-    categoryId === 'shapes'
-  ) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ headerShown: false }} />
-
-        <ShapesQuiz onExit={handleBack} />
-      </SafeAreaView>
-    );
-  }
-
-  // Other languages: quizzes will be added later.
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -157,19 +148,14 @@ export default function QuizScreen() {
       <View style={styles.content}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to quiz categories"
           onPress={handleBack}
           style={styles.backButton}
         >
-          <Text style={styles.backText}>
-            ← Go Back
-          </Text>
+          <Text style={styles.backText}>← Go Back</Text>
         </Pressable>
 
         <View style={styles.messageCard}>
-          <Text style={styles.emoji}>
-            🧠 🌈 ⭐
-          </Text>
+          <Text style={styles.emoji}>🧠 🌈 ⭐</Text>
 
           <Text style={styles.title}>
             {languageName} {categoryName} Quiz
@@ -203,13 +189,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
   },
-
   content: {
     flex: 1,
     paddingHorizontal: 20,
     paddingTop: 14,
   },
-
   backButton: {
     alignSelf: 'flex-start',
     backgroundColor: C.blue,
@@ -220,13 +204,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 20,
   },
-
   backText: {
     color: C.primary,
     fontSize: 15,
     fontWeight: '800',
   },
-
   messageCard: {
     backgroundColor: '#E9E1FF',
     borderRadius: 30,
@@ -234,12 +216,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 30,
   },
-
   emoji: {
     fontSize: 50,
     marginBottom: 15,
   },
-
   title: {
     fontSize: 25,
     fontWeight: '800',
@@ -247,7 +227,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 12,
   },
-
   description: {
     fontSize: 16,
     fontWeight: '700',
@@ -255,14 +234,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 24,
   },
-
   subText: {
     fontSize: 14,
     color: C.textSecondary,
     textAlign: 'center',
     marginTop: 9,
   },
-
   chooseButton: {
     backgroundColor: C.primary,
     borderRadius: 18,
@@ -270,7 +247,6 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
     marginTop: 25,
   },
-
   chooseText: {
     color: C.white,
     fontSize: 15,

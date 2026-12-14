@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import * as Speech from 'expo-speech';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeQuiz } from '@/services/progress';
 
 type Props = { onExit: () => void };
 type Stage = 'sounds' | 'clues' | 'parade' | 'complete';
@@ -124,6 +125,9 @@ export default function RussianAnimalsQuiz({ onExit }: Props) {
   const [soundIndex, setSoundIndex] = useState(0);
   const [clueIndex, setClueIndex] = useState(0);
   const [paradeCorrect, setParadeCorrect] = useState(0);
+  const [totalCorrect, setTotalCorrect] = useState(0);
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'success' | 'error'>('saving');
+  const [saveError, setSaveError] = useState('');
   const [paradeOrder, setParadeOrder] = useState<Animal[]>(() => shuffle(ANIMALS));
   const [visibleCount, setVisibleCount] = useState(0);
   const [paradePhase, setParadePhase] = useState<'watch' | 'answer'>('watch');
@@ -137,23 +141,29 @@ export default function RussianAnimalsQuiz({ onExit }: Props) {
   const voiceRef = useRef<string | undefined>(undefined);
   const speechToken = useRef(0);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveInFlight = useRef(false);
+  const savedForThisAttempt = useRef(false);
 
   const stopSpeaking = useCallback(() => {
     speechToken.current += 1;
     void Speech.stop().catch(() => {});
   }, []);
 
-  // Russian narration
-  const speak = useCallback(async (message: string) => {
+  // Russian narration must never hold up the quiz UI.
+  // Speech.stop() is started without awaiting it so a slow native
+  // speech service cannot prevent the question from becoming interactive.
+  const speak = useCallback((message: string) => {
     if (!soundOnRef.current) return;
 
     const token = ++speechToken.current;
 
+    void Speech.stop().catch(error => {
+      console.warn('Could not stop previous Russian narration:', error);
+    });
+
+    if (token !== speechToken.current || !soundOnRef.current) return;
+
     try {
-      await Speech.stop();
-
-      if (token !== speechToken.current || !soundOnRef.current) return;
-
       Speech.speak(message, {
         language: 'ru-RU',
         voice: voiceRef.current,
@@ -215,6 +225,39 @@ export default function RussianAnimalsQuiz({ onExit }: Props) {
     stopSpeaking();
   }, [clearAdvance, stopSpeaking]);
 
+  const saveQuizProgress = useCallback(async () => {
+    if (saveInFlight.current || savedForThisAttempt.current) return;
+
+    saveInFlight.current = true;
+    setSaveStatus('saving');
+    setSaveError('');
+
+    try {
+      await completeQuiz({
+        quizId: '6b1c031da74a5e248537dfb2',
+        title: 'Russian Animals Quiz',
+        score: totalCorrect,
+      });
+      savedForThisAttempt.current = true;
+      setSaveStatus('success');
+    } catch (error) {
+      setSaveStatus('error');
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : 'Your progress could not be saved. Please try again.'
+      );
+    } finally {
+      saveInFlight.current = false;
+    }
+  }, [totalCorrect]);
+
+  useEffect(() => {
+    if (stage === 'complete') {
+      void saveQuizProgress();
+    }
+  }, [stage, saveQuizProgress]);
+
   const currentQuestion = stage === 'sounds'
     ? `Какое животное говорит ${SOUND_QUESTIONS[soundIndex].sound}`
     : stage === 'clues'
@@ -233,8 +276,9 @@ export default function RussianAnimalsQuiz({ onExit }: Props) {
     stopSpeaking();
 
     const timer = setTimeout(() => {
+      // Enable answering first; narration is an enhancement, not a prerequisite.
       setQuestionVisible(true);
-      void speak(currentQuestion);
+      speak(currentQuestion);
     }, QUESTION_DELAY);
 
     return () => {
@@ -329,6 +373,7 @@ export default function RussianAnimalsQuiz({ onExit }: Props) {
       return;
     }
 
+    setTotalCorrect(count => count + 1);
     setLocked(true);
     setFeedback('🌟 Молодец!');
     void speak('Молодец!');
@@ -393,6 +438,11 @@ export default function RussianAnimalsQuiz({ onExit }: Props) {
     setSoundIndex(0);
     setClueIndex(0);
     setParadeCorrect(0);
+    setTotalCorrect(0);
+    saveInFlight.current = false;
+    savedForThisAttempt.current = false;
+    setSaveStatus('saving');
+    setSaveError('');
     setParadeOrder(shuffle(ANIMALS));
     setVisibleCount(0);
     setParadePhase('watch');
@@ -468,10 +518,30 @@ export default function RussianAnimalsQuiz({ onExit }: Props) {
             </Text>
 
             <Text style={styles.translation}>
-              You completed all three animal challenges!
+              You completed all three animal challenges! Score: {totalCorrect}/9
             </Text>
 
             <Text style={styles.stars}>⭐ ⭐ ⭐</Text>
+
+            <View style={styles.saveStatusCard}>
+              {saveStatus === 'saving' ? (
+                <Text style={styles.saveStatusText}>Saving your progress...</Text>
+              ) : saveStatus === 'success' ? (
+                <Text style={styles.saveSuccessText}>✓ Progress saved successfully!</Text>
+              ) : (
+                <>
+                  <Text style={styles.saveErrorText}>Progress not saved.</Text>
+                  <Text style={styles.saveErrorDetail}>{saveError}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => void saveQuizProgress()}
+                    style={styles.retryButton}
+                  >
+                    <Text style={styles.retryButtonText}>Try Again</Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
           </View>
 
           <Pressable style={styles.mainButton} onPress={replay}>
@@ -877,6 +947,51 @@ const styles = StyleSheet.create({
   stars: {
     fontSize: 34,
     marginTop: 21,
+  },
+  saveStatusCard: {
+    width: '100%',
+    backgroundColor: C.white,
+    borderRadius: 18,
+    padding: 15,
+    marginTop: 18,
+    alignItems: 'center',
+  },
+  saveStatusText: {
+    color: C.textSecondary,
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  saveSuccessText: {
+    color: '#23834A',
+    fontSize: 16,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  saveErrorText: {
+    color: '#B42335',
+    fontSize: 16,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  saveErrorDetail: {
+    color: C.textSecondary,
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 7,
+    lineHeight: 19,
+  },
+  retryButton: {
+    backgroundColor: C.primary,
+    borderRadius: 14,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    marginTop: 12,
+  },
+  retryButtonText: {
+    color: C.white,
+    fontSize: 14,
+    fontWeight: '800',
   },
   mainButton: {
     backgroundColor: C.primary,

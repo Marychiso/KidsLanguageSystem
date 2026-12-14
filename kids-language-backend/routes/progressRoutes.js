@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -11,7 +12,7 @@ function isObjectId(value) {
   return typeof value === "string" && /^[a-f0-9]{24}$/i.test(value);
 }
 
-// Every progress endpoint requires a valid login token.
+// Every progress endpoint requires authentication.
 router.use(requireAuth);
 
 // Add or update the signed-in user's progress.
@@ -33,7 +34,7 @@ router.post("/add", async (req, res) => {
     score
   } = body;
 
-  // Older clients may still send userId, but it cannot select another user.
+  // A client cannot save progress for another learner.
   if (
     userId !== undefined &&
     String(userId) !== String(req.user._id)
@@ -64,7 +65,9 @@ router.post("/add", async (req, res) => {
   if (
     score !== undefined &&
     score !== null &&
-    (typeof score !== "number" || !Number.isFinite(score) || score < 0)
+    (typeof score !== "number" ||
+      !Number.isFinite(score) ||
+      score < 0)
   ) {
     return res.status(400).json({
       message: "Score must be a non-negative number or null."
@@ -75,6 +78,7 @@ router.post("/add", async (req, res) => {
     let savedTitle;
 
     if (contentType === "story") {
+      // Retrieve the real story title from MongoDB.
       const story = await Story.findById(contentId).select("title");
 
       if (!story) {
@@ -83,7 +87,6 @@ router.post("/add", async (req, res) => {
         });
       }
 
-      // Use the real catalogue title instead of trusting the app.
       savedTitle = story.title;
     } else {
       if (typeof title !== "string" || !title.trim()) {
@@ -100,8 +103,8 @@ router.post("/add", async (req, res) => {
       completed: completed === undefined ? true : completed
     };
 
-    // Stories do not have a score.
-    // For other activities, an omitted score preserves the existing value.
+    // Stories do not have scores.
+    // Other activities preserve an existing score if omitted.
     if (contentType === "story") {
       updates.score = null;
     } else if (score !== undefined) {
@@ -138,8 +141,8 @@ router.post("/add", async (req, res) => {
   }
 });
 
-// Preferred endpoint: get the signed-in user's progress.
-router.get("/me", async (req, res) => {
+// Shared handler for retrieving the signed-in learner's progress.
+async function getOwnProgress(req, res) {
   try {
     const progress = await Progress.find({
       userId: req.user._id
@@ -153,9 +156,15 @@ router.get("/me", async (req, res) => {
       message: "Unable to load progress. Please try again."
     });
   }
-});
+}
 
-// Keep the existing URL working for clients that already use it.
+// Preferred endpoint.
+router.get("/me", getOwnProgress);
+
+// Compatibility alias.
+router.get("/user", getOwnProgress);
+
+// Preserve the existing URL for older clients.
 router.get("/user/:userId", async (req, res) => {
   if (!isObjectId(req.params.userId)) {
     return res.status(400).json({
@@ -172,19 +181,7 @@ router.get("/user/:userId", async (req, res) => {
     });
   }
 
-  try {
-    const progress = await Progress.find({
-      userId: req.user._id
-    }).sort({ updatedAt: -1 });
-
-    return res.status(200).json(progress);
-  } catch (error) {
-    console.error("Read progress failed:", error.name);
-
-    return res.status(500).json({
-      message: "Unable to load progress. Please try again."
-    });
-  }
+  return getOwnProgress(req, res);
 });
 
 module.exports = router;

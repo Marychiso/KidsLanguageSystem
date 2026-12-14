@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 
 import {
+  Alert,
   Animated,
   Pressable,
   ScrollView,
@@ -17,6 +18,7 @@ import {
 
 import * as Speech from 'expo-speech';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeQuiz } from '@/services/progress';
 
 type Props = {
   onExit: () => void;
@@ -63,6 +65,8 @@ const OBJECTS: {
 ];
 
 const ODD_GOAL = 3;
+const QUIZ_ID = '69f6303cc33c6fd106aaa709';
+const QUIZ_TITLE = 'Shapes Quiz';
 const OPENING_DELAY = 1800;
 const ANSWER_DELAY = 1600;
 const TEXT_REVEAL_DELAY = 250;
@@ -203,6 +207,10 @@ export default function ShapesQuiz({ onExit }: Props) {
   const [feedback, setFeedback] = useState('');
   const [feedbackCorrect, setFeedbackCorrect] =
     useState(false);
+
+  const [isSaving, setIsSaving] = useState(false);
+  const saveStarted = useRef(false);
+  const saveConfirmed = useRef(false);
 
   const voiceRef = useRef<string | undefined>(
     undefined
@@ -398,6 +406,78 @@ export default function ShapesQuiz({ onExit }: Props) {
     speak,
     stopVoice,
   ]);
+
+  // Save the completed quiz and show the success popup only
+  // after the backend confirms that MongoDB saved the result.
+  async function saveQuizResult() {
+    if (saveStarted.current || saveConfirmed.current) {
+      return;
+    }
+
+    saveStarted.current = true;
+    setIsSaving(true);
+
+    try {
+      // The child must answer all 3 questions in each of the
+      // three stages, so the completed score is out of 9.
+      const finalScore = 3 + 3 + oddCorrect;
+
+      await completeQuiz({
+        quizId: QUIZ_ID,
+        title: QUIZ_TITLE,
+        score: finalScore,
+      });
+
+      saveConfirmed.current = true;
+
+      Alert.alert(
+        'Quiz completed! 🎉',
+        `Fantastic work! Your Shapes Quiz score is ${finalScore}/9. Your progress has been saved successfully.`,
+        [
+          {
+            text: 'OK',
+            onPress: onExit,
+          },
+        ],
+        { cancelable: false }
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Please check your connection and try again.';
+
+      Alert.alert(
+        'Could not save your quiz',
+        `${message} Your result has not been confirmed yet.`,
+        [
+          {
+            text: 'Try Again',
+            onPress: () => {
+              saveStarted.current = false;
+              void saveQuizResult();
+            },
+          },
+          {
+            text: 'Stay Here',
+            style: 'cancel',
+            onPress: () => {
+              saveStarted.current = false;
+            },
+          },
+        ],
+        { cancelable: false }
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  useEffect(() => {
+    if (stage === 'complete') {
+      void saveQuizResult();
+    }
+  }, [stage]);
 
   // Completion narration.
   useEffect(() => {
@@ -609,7 +689,15 @@ export default function ShapesQuiz({ onExit }: Props) {
   function finishQuiz() {
     clearAdvanceTimer();
     stopVoice();
-    onExit();
+
+    if (saveConfirmed.current) {
+      onExit();
+      return;
+    }
+
+    if (!saveStarted.current) {
+      void saveQuizResult();
+    }
   }
 
   const total = stage === 'odd' ? ODD_GOAL : 3;
@@ -699,11 +787,12 @@ export default function ShapesQuiz({ onExit }: Props) {
 
           <Pressable
             accessibilityRole="button"
+            disabled={isSaving}
             onPress={finishQuiz}
             style={styles.finishButton}
           >
             <Text style={styles.finishButtonText}>
-              Finish Quiz ✓
+              {isSaving ? 'Saving your result...' : 'Finish Quiz ✓'}
             </Text>
           </Pressable>
         </>

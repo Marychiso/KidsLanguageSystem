@@ -7,6 +7,8 @@ import React, {
 } from 'react';
 
 import {
+  ActivityIndicator,
+  Alert,
   Animated,
   Image,
   Pressable,
@@ -19,6 +21,7 @@ import {
 
 import * as Speech from 'expo-speech';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeQuiz } from '@/services/progress';
 
 type Props = {
   onExit: () => void;
@@ -142,6 +145,10 @@ const SIZE_OPTIONS: {
   { id: 'blueberry', emoji: '🫐', fontSize: 30 },
 ];
 
+// Existing English Fruit Quiz record in MongoDB.
+const QUIZ_ID = '69f65affc33c6fd106aaa70f';
+const QUIZ_TITLE = 'Fruit Quiz';
+
 const MEMORY_GOAL = 5;
 const QUESTION_DELAY_MS = 1800;
 const ANSWER_DELAY_MS = 1600;
@@ -218,6 +225,10 @@ export default function FruitsQuiz({ onExit }: Props) {
   // Sound setting applies to all three levels.
   const [soundOn, setSoundOn] = useState(true);
   const soundOnRef = useRef(true);
+
+  // Prevent duplicate submissions while the result is being saved.
+  const [isSaving, setIsSaving] = useState(false);
+  const saveInProgress = useRef(false);
 
   const voiceRef = useRef<string | undefined>(undefined);
   const speechGeneration = useRef(0);
@@ -604,10 +615,61 @@ export default function FruitsQuiz({ onExit }: Props) {
     beginStage('detective');
   }
 
-  function finishQuiz() {
+  async function finishQuiz() {
+    if (saveInProgress.current) return;
+
+    saveInProgress.current = true;
+    setIsSaving(true);
     clearAdvanceTimer();
     stopVoice();
-    onExit();
+
+    // The learner can reach this screen only after completing all
+    // six detective questions, four size questions and five
+    // successful memory rounds.
+    const finalScore =
+      DETECTIVE_QUESTIONS.length +
+      SIZE_QUESTIONS.length +
+      MEMORY_GOAL;
+
+    try {
+      await completeQuiz({
+        quizId: QUIZ_ID,
+        title: QUIZ_TITLE,
+        score: finalScore,
+      });
+
+      Alert.alert(
+        'Quiz Completed! 🎉',
+        `Your Fruit Quiz result has been saved successfully!\n\nScore: ${finalScore}/${finalScore}\n⭐⭐⭐`,
+        [{
+          text: 'OK',
+          onPress: onExit,
+        }],
+        { cancelable: false }
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Your result could not be saved. Please try again.';
+
+      Alert.alert(
+        'Could Not Save Result',
+        `${message}\n\nYour quiz result has not been confirmed as saved.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Retry',
+            onPress: () => {
+              void finishQuiz();
+            },
+          },
+        ]
+      );
+    } finally {
+      saveInProgress.current = false;
+      setIsSaving(false);
+    }
   }
 
   const progress = stage === 'memory' ? memoryCorrect : round;
@@ -683,8 +745,9 @@ export default function FruitsQuiz({ onExit }: Props) {
 
           <Pressable
             accessibilityRole="button"
+            disabled={isSaving}
             onPress={replayQuiz}
-            style={styles.mainButton}
+            style={[styles.mainButton, isSaving && styles.disabledButton]}
           >
             <Text style={styles.mainButtonText}>
               🔄 Play Again
@@ -693,12 +756,21 @@ export default function FruitsQuiz({ onExit }: Props) {
 
           <Pressable
             accessibilityRole="button"
-            onPress={finishQuiz}
-            style={styles.finishButton}
+            accessibilityState={{ disabled: isSaving }}
+            disabled={isSaving}
+            onPress={() => void finishQuiz()}
+            style={[styles.finishButton, isSaving && styles.disabledButton]}
           >
-            <Text style={styles.finishButtonText}>
-              Finish Quiz ✓
-            </Text>
+            {isSaving ? (
+              <View style={styles.savingRow}>
+                <ActivityIndicator color={C.primary} />
+                <Text style={styles.finishButtonText}>Saving Result...</Text>
+              </View>
+            ) : (
+              <Text style={styles.finishButtonText}>
+                Save Result & Finish ✓
+              </Text>
+            )}
           </Pressable>
         </>
       ) : (
@@ -1389,6 +1461,17 @@ const styles = StyleSheet.create({
     color: C.primary,
     fontSize: 16,
     fontWeight: '800',
+  },
+
+  disabledButton: {
+    opacity: 0.6,
+  },
+
+  savingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
   },
 
   completeCard: {

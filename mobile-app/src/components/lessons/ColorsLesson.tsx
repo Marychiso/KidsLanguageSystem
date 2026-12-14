@@ -2,6 +2,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 import {
+  ActivityIndicator,
+  Alert,
   Animated,
   Image,
   type ImageSourcePropType,
@@ -15,6 +17,7 @@ import {
 import * as Speech from 'expo-speech';
 
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeLesson } from '@/services/progress';
 
 type ColorsLessonProps = {
   onExit: () => void;
@@ -27,6 +30,10 @@ type ColorItem = {
 };
 
 type LessonStage = 'learn' | 'animation';
+
+// Actual English Colors lesson ID from MongoDB.
+const LESSON_ID = '69e4a7a3ab24f2e38d893ee8';
+const LESSON_TITLE = 'Colors Lesson';
 
 // Give children time to hear and recognize each color.
 const COLOR_DURATION = 5500;
@@ -96,6 +103,9 @@ export default function ColorsLesson({
 
   const [activeColorIndex, setActiveColorIndex] =
     useState(0);
+
+  const [isSaving, setIsSaving] = useState(false);
+  const saveInProgress = useRef(false);
 
   const popAnimation = useRef(
     new Animated.Value(1)
@@ -204,10 +214,50 @@ export default function ColorsLesson({
     setStage('learn');
   }
 
-  // Finish and return to Categories.
-  function finishLesson() {
+  // Leave the lesson without marking it as completed.
+  function handleExit() {
+    if (saveInProgress.current) {
+      return;
+    }
+
     void Speech.stop().catch(() => {});
     onExit();
+  }
+
+  // Save completed lesson to the signed-in learner's account.
+  async function finishLesson() {
+    if (saveInProgress.current) {
+      return;
+    }
+
+    saveInProgress.current = true;
+    setIsSaving(true);
+    void Speech.stop().catch(() => {});
+
+    try {
+      await completeLesson(LESSON_ID, LESSON_TITLE);
+
+      Alert.alert(
+        'Lesson completed!',
+        'Your Colors lesson progress has been saved.',
+        [
+          {
+            text: 'Continue',
+            onPress: onExit,
+          },
+        ],
+        { cancelable: false }
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unable to save your lesson progress. Please try again.';
+
+      Alert.alert('Could not save progress', message);
+      saveInProgress.current = false;
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -221,7 +271,7 @@ export default function ColorsLesson({
           {/* BACK BUTTON */}
           <Pressable
             accessibilityRole="button"
-            onPress={finishLesson}
+            onPress={handleExit}
             style={styles.backButton}
           >
             <Text style={styles.backText}>
@@ -493,12 +543,26 @@ export default function ColorsLesson({
           {/* FINISH */}
           <Pressable
             accessibilityRole="button"
-            onPress={finishLesson}
-            style={styles.finishButton}
+            accessibilityState={{ disabled: isSaving }}
+            disabled={isSaving}
+            onPress={() => void finishLesson()}
+            style={[
+              styles.finishButton,
+              isSaving && { opacity: 0.7 },
+            ]}
           >
-            <Text style={styles.finishButtonText}>
-              Finish Lesson ✓
-            </Text>
+            {isSaving ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                <ActivityIndicator color={C.primary} />
+                <Text style={styles.finishButtonText}>
+                  Saving Progress...
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.finishButtonText}>
+                Finish Lesson ✓
+              </Text>
+            )}
           </Pressable>
         </>
       )}

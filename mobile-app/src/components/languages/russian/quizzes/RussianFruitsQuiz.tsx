@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeQuiz } from '@/services/progress';
 
 type Props = { onExit: () => void };
 type Stage = 'pictures' | 'riddles' | 'words' | 'complete';
@@ -76,10 +77,12 @@ const STAGE_ORDER: Exclude<Stage, 'complete'>[] = [
   'words',
 ];
 
-const OPENING_DELAY = 900;
+// Russian Fruits Quiz ID from the confirmed backend catalogue.
+const RUSSIAN_FRUITS_QUIZ_ID = '6b1c031ea74a5e248537dfb6';
+const QUIZ_TITLE = 'Fruits Quiz';
+const TOTAL_QUESTIONS = PICTURES.length + RIDDLES.length + WORDS.length;
+
 const MUTED_ADVANCE_DELAY = 1200;
-const AFTER_SPEECH_PAUSE = 650;
-const SPEECH_FALLBACK = 8500;
 
 export default function RussianFruitsQuiz({ onExit }: Props) {
   const [stage, setStage] = useState<Stage>('pictures');
@@ -89,7 +92,12 @@ export default function RussianFruitsQuiz({ onExit }: Props) {
   const [selected, setSelected] = useState<FruitId | null>(null);
   const [feedback, setFeedback] = useState('');
   const [soundOn, setSoundOn] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [progressSaved, setProgressSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
+  const saveInFlight = useRef(false);
+  const progressSavedRef = useRef(false);
   const soundRef = useRef(true);
   const voiceRef = useRef<string | undefined>(undefined);
   const generationRef = useRef(0);
@@ -107,16 +115,19 @@ export default function RussianFruitsQuiz({ onExit }: Props) {
     advanceRef.current = null;
   }, []);
 
-  const speak = useCallback(async (words: string, onDone?: () => void) => {
+  // Narration is optional and must never block answering or quiz progress.
+  const speak = useCallback((words: string, onDone?: () => void) => {
     if (!soundRef.current) return;
 
     const myGeneration = ++generationRef.current;
 
+    void Speech.stop().catch(error => {
+      console.warn('Could not stop previous Russian fruits narration:', error);
+    });
+
+    if (myGeneration !== generationRef.current || !soundRef.current) return;
+
     try {
-      await Speech.stop();
-
-      if (myGeneration !== generationRef.current || !soundRef.current) return;
-
       Speech.speak(words, {
         language: 'ru-RU',
         voice: voiceRef.current,
@@ -174,13 +185,13 @@ export default function RussianFruitsQuiz({ onExit }: Props) {
   useEffect(() => {
     if (stage === 'complete') return;
 
-    setReady(false);
+    // Do not make the child wait for the speech engine before answering.
+    setReady(true);
     stopSpeech();
 
     const timer = setTimeout(() => {
-      setReady(true);
-      void speak(prompt);
-    }, OPENING_DELAY);
+      speak(prompt);
+    }, 150);
 
     return () => {
       clearTimeout(timer);
@@ -219,13 +230,17 @@ export default function RussianFruitsQuiz({ onExit }: Props) {
     } else if (stage !== 'complete') {
       const next = STAGE_ORDER.indexOf(stage) + 1;
 
-      setStage(
+      const nextStage =
         next < STAGE_ORDER.length
           ? STAGE_ORDER[next]
-          : 'complete'
-      );
+          : 'complete';
 
+      setStage(nextStage);
       setIndex(0);
+
+      if (nextStage === 'complete') {
+        void saveQuizProgress();
+      }
     }
   };
 
@@ -244,26 +259,15 @@ export default function RussianFruitsQuiz({ onExit }: Props) {
     setFeedback('🌟 Молодец! Правильный ответ!');
     clearAdvance();
 
-    if (!soundRef.current) {
-      advanceRef.current = setTimeout(
-        nextQuestion,
-        MUTED_ADVANCE_DELAY
-      );
-    } else {
-      const afterPraise = () => {
-        clearAdvance();
-        advanceRef.current = setTimeout(
-          nextQuestion,
-          AFTER_SPEECH_PAUSE
-        );
-      };
+    // Advance independently of narration. Some devices never fire the
+    // speech onDone callback, which must not leave the quiz stuck.
+    advanceRef.current = setTimeout(
+      nextQuestion,
+      soundRef.current ? 1800 : MUTED_ADVANCE_DELAY
+    );
 
-      advanceRef.current = setTimeout(
-        nextQuestion,
-        SPEECH_FALLBACK
-      );
-
-      void speak('Молодец! Правильный ответ!', afterPraise);
+    if (soundRef.current) {
+      speak('Молодец! Правильный ответ!');
     }
   };
 
@@ -294,9 +298,42 @@ export default function RussianFruitsQuiz({ onExit }: Props) {
     onExit();
   };
 
+  const saveQuizProgress = async () => {
+    if (saveInFlight.current || progressSavedRef.current) return;
+
+    saveInFlight.current = true;
+    setSaving(true);
+    setSaveError('');
+
+    try {
+      await completeQuiz({
+        quizId: RUSSIAN_FRUITS_QUIZ_ID,
+        title: QUIZ_TITLE,
+        score: TOTAL_QUESTIONS,
+      });
+
+      progressSavedRef.current = true;
+      setProgressSaved(true);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : 'Your quiz result could not be saved. Please try again.'
+      );
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
+    }
+  };
+
   const replay = () => {
     clearAdvance();
     stopSpeech();
+    progressSavedRef.current = false;
+    saveInFlight.current = false;
+    setProgressSaved(false);
+    setSaveError('');
+    setSaving(false);
     resetQuestion();
     setStage('pictures');
     setIndex(0);
@@ -369,20 +406,57 @@ export default function RussianFruitsQuiz({ onExit }: Props) {
             </Text>
 
             <Text style={styles.stars}>⭐ ⭐ ⭐</Text>
+            <Text style={styles.scoreText}>
+              Score: {TOTAL_QUESTIONS} / {TOTAL_QUESTIONS}
+            </Text>
+
+            {saving && (
+              <Text style={styles.savingText}>Saving your result...</Text>
+            )}
+
+            {progressSaved && (
+              <View style={styles.savedBox}>
+                <Text style={styles.savedTitle}>
+                  ✓ Progress saved successfully!
+                </Text>
+                <Text style={styles.savedDescription}>
+                  Your Russian Fruits Quiz result has been recorded.
+                </Text>
+              </View>
+            )}
+
+            {!!saveError && (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorTitle}>Progress not saved.</Text>
+                <Text style={styles.errorDescription}>{saveError}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={saving}
+                  onPress={() => void saveQuizProgress()}
+                  style={[styles.retryButton, saving && styles.disabled]}
+                >
+                  <Text style={styles.retryButtonText}>
+                    {saving ? 'Saving...' : 'Try Again'}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
           </View>
 
           <Pressable
             accessibilityRole="button"
-            style={styles.primaryButton}
+            style={[styles.primaryButton, saving && styles.disabled]}
             onPress={replay}
+            disabled={saving}
           >
             <Text style={styles.primaryText}>🔄 Играть снова</Text>
           </Pressable>
 
           <Pressable
             accessibilityRole="button"
-            style={styles.finishButton}
+            style={[styles.finishButton, saving && styles.disabled]}
             onPress={exit}
+            disabled={saving}
           >
             <Text style={styles.finishText}>Закончить ✓</Text>
           </Pressable>
@@ -778,5 +852,70 @@ const styles = StyleSheet.create({
     color: C.primary,
     fontWeight: '800',
     fontSize: 16,
+  },
+  scoreText: {
+    color: C.text,
+    fontSize: 17,
+    fontWeight: '800',
+    marginTop: 14,
+  },
+  savingText: {
+    color: C.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 18,
+  },
+  savedBox: {
+    width: '100%',
+    backgroundColor: '#E5F7EA',
+    borderRadius: 18,
+    padding: 15,
+    marginTop: 18,
+    alignItems: 'center',
+  },
+  savedTitle: {
+    color: '#20743B',
+    fontSize: 15,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  savedDescription: {
+    color: '#39784B',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 19,
+  },
+  errorBox: {
+    width: '100%',
+    backgroundColor: '#FFF0F0',
+    borderRadius: 18,
+    padding: 15,
+    marginTop: 18,
+    alignItems: 'center',
+  },
+  errorTitle: {
+    color: '#B42318',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  errorDescription: {
+    color: '#8F2929',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 7,
+    lineHeight: 19,
+  },
+  retryButton: {
+    backgroundColor: C.primary,
+    borderRadius: 15,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    marginTop: 14,
+  },
+  retryButtonText: {
+    color: C.white,
+    fontSize: 15,
+    fontWeight: '800',
   },
 });

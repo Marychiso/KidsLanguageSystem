@@ -7,6 +7,8 @@ import React, {
 } from 'react';
 
 import {
+  ActivityIndicator,
+  Alert,
   Animated,
   Image,
   Pressable,
@@ -22,11 +24,17 @@ import {
   LearningColors as C,
 } from '@/constants/learning-theme';
 
+import { completeLesson } from '@/services/progress';
+
 type FruitsLessonProps = {
   onExit: () => void;
 };
 
 type LessonStage = 'learn' | 'practice' | 'complete';
+
+// Actual English Fruits lesson ID from MongoDB.
+const LESSON_ID = '69e4a7efab24f2e38d893eea';
+const LESSON_TITLE = 'Fruit Lesson';
 
 type Fruit = {
   name: string;
@@ -132,6 +140,9 @@ export default function FruitsLesson({
 
   const [answerLocked, setAnswerLocked] =
     useState(false);
+
+  const [isSaving, setIsSaving] = useState(false);
+  const saveInProgress = useRef(false);
 
   const popAnimation = useRef(
     new Animated.Value(1)
@@ -292,13 +303,60 @@ export default function FruitsLesson({
     setStage('learn');
   }
 
-  // Exit the lesson.
-  function finishLesson() {
-    clearRoundTimer();
+  // Leave the lesson without marking it as completed.
+  function exitLesson() {
+    if (saveInProgress.current) {
+      return;
+    }
 
+    clearRoundTimer();
+    void Speech.stop().catch(() => {});
+    onExit();
+  }
+
+  // Save the completed lesson to the signed-in learner's account.
+  async function finishLesson() {
+    if (saveInProgress.current) {
+      return;
+    }
+
+    if (stage !== 'complete' || correctRounds < REQUIRED_ROUNDS) {
+      Alert.alert(
+        'Keep Practising!',
+        `Answer ${REQUIRED_ROUNDS} questions correctly before finishing the lesson.`
+      );
+      return;
+    }
+
+    saveInProgress.current = true;
+    setIsSaving(true);
+    clearRoundTimer();
     void Speech.stop().catch(() => {});
 
-    onExit();
+    try {
+      await completeLesson(LESSON_ID, LESSON_TITLE);
+
+      Alert.alert(
+        'Lesson completed!',
+        'Your Fruits lesson progress has been saved.',
+        [
+          {
+            text: 'Continue',
+            onPress: onExit,
+          },
+        ],
+        { cancelable: false }
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unable to save your lesson progress. Please try again.';
+
+      Alert.alert('Could not save progress', message);
+      saveInProgress.current = false;
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -312,7 +370,7 @@ export default function FruitsLesson({
         <>
           <Pressable
             accessibilityRole="button"
-            onPress={finishLesson}
+            onPress={exitLesson}
             style={styles.backButton}
           >
             <Text style={styles.backText}>
@@ -582,7 +640,7 @@ export default function FruitsLesson({
         <>
           <Pressable
             accessibilityRole="button"
-            onPress={finishLesson}
+            onPress={exitLesson}
             style={styles.backButton}
           >
             <Text style={styles.backText}>
@@ -625,12 +683,25 @@ export default function FruitsLesson({
 
           <Pressable
             accessibilityRole="button"
-            onPress={finishLesson}
-            style={styles.finishButton}
+            disabled={isSaving}
+            onPress={() => void finishLesson()}
+            style={[
+              styles.finishButton,
+              isSaving && { opacity: 0.7 },
+            ]}
           >
-            <Text style={styles.finishButtonText}>
-              Finish Lesson ✓
-            </Text>
+            {isSaving ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                <ActivityIndicator color={C.primary} />
+                <Text style={styles.finishButtonText}>
+                  Saving Progress...
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.finishButtonText}>
+                Finish Lesson ✓
+              </Text>
+            )}
           </Pressable>
         </>
       )}

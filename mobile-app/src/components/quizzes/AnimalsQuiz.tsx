@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 
 import {
+  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -17,6 +18,7 @@ import {
 
 import * as Speech from 'expo-speech';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeQuiz } from '@/services/progress';
 
 type AnimalsQuizProps = {
   onExit: () => void;
@@ -99,6 +101,10 @@ const LOGIC_CHOICES = animals.filter((animal) =>
 
 const REQUIRED_PARADE_ROUNDS = 3;
 
+// English Animals Quiz record in the MongoDB quiz catalogue.
+const QUIZ_ID = '69f6302ac33c6fd106aaa705';
+const QUIZ_TITLE = 'Animals Quiz';
+
 // Give children time to see each new screen.
 const OPENING_DELAY_MS = 1800;
 
@@ -133,6 +139,15 @@ export default function AnimalsQuiz({
   const [logicIndex, setLogicIndex] = useState(0);
   const [paradeCorrect, setParadeCorrect] = useState(0);
 
+  // Each incorrect selection reduces the points earned.
+  const [correctAnswers, setCorrectAnswers] = useState(0);
+  const [incorrectAttempts, setIncorrectAttempts] = useState(0);
+  const [saveStatus, setSaveStatus] = useState<
+    'idle' | 'saving' | 'saved' | 'error'
+  >('idle');
+  const [saveError, setSaveError] = useState('');
+  const [saveRetry, setSaveRetry] = useState(0);
+
   const [paradeOrder, setParadeOrder] = useState<Animal[]>(
     () => shuffleAnimals(animals)
   );
@@ -159,6 +174,7 @@ export default function AnimalsQuiz({
   );
 
   const speechGeneration = useRef(0);
+  const saveAttempted = useRef(false);
 
   const roundTimer = useRef<
     ReturnType<typeof setTimeout> | null
@@ -441,12 +457,14 @@ export default function AnimalsQuiz({
     setSelectedName(animal.name);
 
     if (animal.name !== soundQuestion.answer) {
+      setIncorrectAttempts((previous) => previous + 1);
       setFeedback('❌ Try again!');
       void speak('Try again');
       return;
     }
 
     setAnswerLocked(true);
+    setCorrectAnswers((previous) => previous + 1);
     setFeedback('🌟 Yay! Good job!');
     void speak('Yay!');
 
@@ -477,12 +495,14 @@ export default function AnimalsQuiz({
     setSelectedName(animal.name);
 
     if (animal.name !== logicQuestion.answer) {
+      setIncorrectAttempts((previous) => previous + 1);
       setFeedback('❌ Try again!');
       void speak('Try again');
       return;
     }
 
     setAnswerLocked(true);
+    setCorrectAnswers((previous) => previous + 1);
     setFeedback('🌟 Good job!');
     void speak('Good job');
 
@@ -514,6 +534,7 @@ export default function AnimalsQuiz({
     setSelectedName(animal.name);
 
     if (animal.name !== paradeOrder[0].name) {
+      setIncorrectAttempts((previous) => previous + 1);
       setFeedback('❌ Try again!');
       void speak('Try again');
       return;
@@ -522,6 +543,7 @@ export default function AnimalsQuiz({
     const newCount = paradeCorrect + 1;
 
     setAnswerLocked(true);
+    setCorrectAnswers((previous) => previous + 1);
     setParadeCorrect(newCount);
     setFeedback('🎉 Correct!');
 
@@ -573,6 +595,11 @@ export default function AnimalsQuiz({
     setSoundIndex(0);
     setLogicIndex(0);
     setParadeCorrect(0);
+    setCorrectAnswers(0);
+    setIncorrectAttempts(0);
+    saveAttempted.current = false;
+    setSaveStatus('idle');
+    setSaveError('');
     setParadeOrder(shuffleAnimals(animals));
     setVisibleCount(0);
     setParadePhase('watch');
@@ -585,8 +612,43 @@ export default function AnimalsQuiz({
 
   function finishQuiz() {
     clearRoundTimer();
+
+    // Allow the learner to leave early from the active quiz,
+    // but require a confirmed save on the completion screen.
+    if (stage !== 'complete') {
+      stopNarration();
+      onExit();
+      return;
+    }
+
+    if (saveStatus === 'saving' || saveStatus === 'idle') {
+      Alert.alert(
+        'Please wait',
+        'Your Animals Quiz result is still being saved. Please wait a moment.'
+      );
+      return;
+    }
+
+    if (saveStatus === 'error') {
+      Alert.alert(
+        'Progress not saved',
+        'Your quiz result could not be saved. Please select “Try Saving Again” before leaving.'
+      );
+      return;
+    }
+
     stopNarration();
-    onExit();
+    Alert.alert(
+      '🎉 Animals Quiz Completed!',
+      `Amazing work! Your Animals Quiz has been completed and your progress has been saved.\n\nYour score: ${earnedScore}/${maximumCorrectAnswers}`,
+      [
+        {
+          text: 'OK',
+          onPress: onExit,
+        },
+      ],
+      { cancelable: false }
+    );
   }
 
   const currentInstruction =
@@ -621,6 +683,38 @@ export default function AnimalsQuiz({
     stage === 'parade'
       ? REQUIRED_PARADE_ROUNDS
       : 3;
+
+  const maximumCorrectAnswers =
+    soundQuestions.length + logicQuestions.length + REQUIRED_PARADE_ROUNDS;
+  const earnedScore = correctAnswers;
+
+  // Save the finished attempt once; retry is available if the request fails.
+  useEffect(() => {
+    if (stage !== 'complete' || saveAttempted.current) {
+      return;
+    }
+
+    saveAttempted.current = true;
+    setSaveStatus('saving');
+    setSaveError('');
+
+    void completeQuiz({
+      quizId: QUIZ_ID,
+      title: QUIZ_TITLE,
+      score: earnedScore,
+    })
+      .then(() => {
+        setSaveStatus('saved');
+      })
+      .catch((error) => {
+        setSaveStatus('error');
+        setSaveError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to save your quiz result. Please try again.'
+        );
+      });
+  }, [stage, earnedScore, saveRetry]);
 
   return (
     <ScrollView
@@ -678,6 +772,33 @@ export default function AnimalsQuiz({
               animal logic, and three animal
               parade challenges!
             </Text>
+
+            <Text style={styles.completeDescription}>
+              Score: {earnedScore} / {maximumCorrectAnswers}
+            </Text>
+
+            <Text style={styles.saveStatusText}>
+              {saveStatus === 'saving'
+                ? 'Saving your progress...'
+                : saveStatus === 'saved'
+                  ? '✓ Your quiz progress has been saved!'
+                  : saveStatus === 'error'
+                    ? saveError
+                    : 'Preparing your result...'}
+            </Text>
+
+            {saveStatus === 'error' && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  saveAttempted.current = false;
+                  setSaveRetry((previous) => previous + 1);
+                }}
+                style={styles.retrySaveButton}
+              >
+                <Text style={styles.retrySaveText}>Try Saving Again</Text>
+              </Pressable>
+            )}
 
             <Text style={styles.stars}>
               ⭐ ⭐ ⭐
@@ -1240,6 +1361,29 @@ const styles = StyleSheet.create({
   stars: {
     fontSize: 35,
     marginTop: 20,
+  },
+
+  saveStatusText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: C.text,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginTop: 16,
+  },
+
+  retrySaveButton: {
+    backgroundColor: C.primary,
+    borderRadius: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    marginTop: 14,
+  },
+
+  retrySaveText: {
+    color: C.white,
+    fontSize: 14,
+    fontWeight: '800',
   },
 
   finishButton: {

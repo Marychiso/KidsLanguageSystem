@@ -1,4 +1,3 @@
-
 import React, {
   useEffect,
   useRef,
@@ -6,6 +5,8 @@ import React, {
 } from 'react';
 
 import {
+  ActivityIndicator,
+  Alert,
   Animated,
   Image,
   type ImageSourcePropType,
@@ -19,6 +20,11 @@ import {
 import * as Speech from 'expo-speech';
 
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeLesson } from '@/services/progress';
+
+// Actual English Animals lesson ID from MongoDB.
+const LESSON_ID = '69e4a6a1ab24f2e38d893ee6';
+const LESSON_TITLE = 'Animals Lesson';
 
 type AnimalsLessonProps = {
   onExit: () => void;
@@ -125,6 +131,8 @@ export default function AnimalsLesson({
     useState<string | null>(null);
 
   const answerLocked = useRef(false);
+  const saveInProgress = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const roundTimer = useRef<
     ReturnType<typeof setTimeout> | null
@@ -280,14 +288,55 @@ export default function AnimalsLesson({
 
   // Exit the lesson
   function finishLesson() {
+    if (saveInProgress.current) return;
+
     if (roundTimer.current) {
       clearTimeout(roundTimer.current);
       roundTimer.current = null;
     }
 
     void Speech.stop().catch(() => {});
-
     onExit();
+  }
+
+  // Save the completed lesson to the signed-in learner's account.
+  async function handleFinishLesson() {
+    if (saveInProgress.current) return;
+
+    saveInProgress.current = true;
+    setIsSaving(true);
+
+    try {
+      await completeLesson(LESSON_ID, LESSON_TITLE);
+
+      Alert.alert(
+        'Lesson saved!',
+        'Your Animals lesson has been completed and your progress has been saved.',
+        [
+          {
+            text: 'Continue',
+            onPress: () => {
+              void Speech.stop().catch(() => {});
+              onExit();
+            },
+          },
+        ]
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'We could not save your lesson. Please try again.';
+
+      Alert.alert('Could not save progress', message);
+      saveInProgress.current = false;
+      setIsSaving(false);
+      return;
+    }
+
+    setIsSaving(false);
+    // Keep saveInProgress locked while the success alert is displayed,
+    // so the learner cannot submit the same completion twice.
   }
 
   // Restart practice
@@ -640,12 +689,25 @@ export default function AnimalsLesson({
 
           <Pressable
             accessibilityRole="button"
-            onPress={finishLesson}
-            style={styles.finishButton}
+            onPress={handleFinishLesson}
+            disabled={isSaving}
+            style={[
+              styles.finishButton,
+              isSaving && styles.savingButton,
+            ]}
           >
-            <Text style={styles.finishButtonText}>
-              Finish Lesson ✓
-            </Text>
+            {isSaving ? (
+              <View style={styles.savingContent}>
+                <ActivityIndicator color={C.primary} />
+                <Text style={styles.finishButtonText}>
+                  Saving progress...
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.finishButtonText}>
+                Finish Lesson ✓
+              </Text>
+            )}
           </Pressable>
         </>
       )}
@@ -1004,5 +1066,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     color: C.primary,
+  },
+
+  savingButton: {
+    opacity: 0.75,
+  },
+
+  savingContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
   },
 });

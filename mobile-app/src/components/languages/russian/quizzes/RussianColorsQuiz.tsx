@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeQuiz } from '@/services/progress';
 
 type Props = { onExit: () => void };
 type Stage = 'detective' | 'objects' | 'sorting' | 'complete';
@@ -60,6 +61,11 @@ const SORTING: Question[] = [
   { prompt: 'В какую корзину положить розу?', answer: 'pink', choices: ['brown', 'pink', 'blue', 'red'], emoji: '🌹' },
 ];
 
+// Russian Colors Quiz ID from the confirmed backend catalogue.
+const RUSSIAN_COLORS_QUIZ_ID = '6b1c031da74a5e248537dfb4';
+const QUIZ_TITLE = 'Colors Quiz';
+const TOTAL_QUESTIONS = DETECTIVE.length + OBJECTS.length + SORTING.length;
+
 const TITLES: Record<Exclude<Stage, 'complete'>, string> = {
   detective: 'Детектив цветов',
   objects: 'Найди предмет',
@@ -74,7 +80,12 @@ export default function RussianColorsQuiz({ onExit }: Props) {
   const [selected, setSelected] = useState<ColorId | null>(null);
   const [feedback, setFeedback] = useState('');
   const [soundOn, setSoundOn] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [progressSaved, setProgressSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
+  const saveInFlight = useRef(false);
+  const progressSavedRef = useRef(false);
   const soundRef = useRef(true);
  const voiceRef = useRef<string | undefined>(undefined);
   const speechGeneration = useRef(0);
@@ -92,16 +103,19 @@ export default function RussianColorsQuiz({ onExit }: Props) {
     }
   }, []);
 
-  const speak = useCallback(async (words: string, onDone?: () => void) => {
+  // Narration is optional and must never block answering or quiz progress.
+  const speak = useCallback((words: string, onDone?: () => void) => {
     if (!soundRef.current) return;
 
     const generation = ++speechGeneration.current;
 
+    void Speech.stop().catch(error => {
+      console.warn('Could not stop previous Russian colors narration:', error);
+    });
+
+    if (generation !== speechGeneration.current || !soundRef.current) return;
+
     try {
-      await Speech.stop();
-
-      if (generation !== speechGeneration.current || !soundRef.current) return;
-
       Speech.speak(words, {
         language: 'ru-RU',
         voice: voiceRef.current,
@@ -226,6 +240,7 @@ export default function RussianColorsQuiz({ onExit }: Props) {
         setIndex(0);
       } else {
         setStage('complete');
+        void saveQuizProgress();
       }
     };
 
@@ -242,9 +257,42 @@ export default function RussianColorsQuiz({ onExit }: Props) {
     }
   }
 
+  async function saveQuizProgress() {
+    if (saveInFlight.current || progressSavedRef.current) return;
+
+    saveInFlight.current = true;
+    setSaving(true);
+    setSaveError('');
+
+    try {
+      await completeQuiz({
+        quizId: RUSSIAN_COLORS_QUIZ_ID,
+        title: QUIZ_TITLE,
+        score: TOTAL_QUESTIONS,
+      });
+
+      progressSavedRef.current = true;
+      setProgressSaved(true);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : 'Your quiz result could not be saved. Please try again.'
+      );
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
+    }
+  }
+
   function replay() {
     clearAdvance();
     stopSpeech();
+    progressSavedRef.current = false;
+    saveInFlight.current = false;
+    setProgressSaved(false);
+    setSaveError('');
+    setSaving(false);
     resetAnswer();
     setIndex(0);
     setStage('detective');
@@ -304,13 +352,52 @@ export default function RussianColorsQuiz({ onExit }: Props) {
               Молодец! Ты прошёл все три уровня викторины о цветах!
             </Text>
             <Text style={styles.stars}>⭐ ⭐ ⭐</Text>
+            <Text style={styles.scoreText}>Score: {TOTAL_QUESTIONS} / {TOTAL_QUESTIONS}</Text>
+
+            {saving && (
+              <Text style={styles.savingText}>Saving your result...</Text>
+            )}
+
+            {progressSaved && (
+              <View style={styles.savedBox}>
+                <Text style={styles.savedTitle}>✓ Progress saved successfully!</Text>
+                <Text style={styles.savedDescription}>
+                  Your Russian Colors Quiz result has been recorded.
+                </Text>
+              </View>
+            )}
+
+            {!!saveError && (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorTitle}>Progress not saved.</Text>
+                <Text style={styles.errorDescription}>{saveError}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={saving}
+                  onPress={() => void saveQuizProgress()}
+                  style={[styles.retryButton, saving && styles.disabled]}
+                >
+                  <Text style={styles.retryButtonText}>
+                    {saving ? 'Saving...' : 'Try Again'}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
           </View>
 
-          <Pressable style={styles.primaryButton} onPress={replay}>
+          <Pressable
+            style={[styles.primaryButton, saving && styles.disabled]}
+            onPress={replay}
+            disabled={saving}
+          >
             <Text style={styles.primaryText}>🔄 Играть снова</Text>
           </Pressable>
 
-          <Pressable style={styles.finishButton} onPress={exit}>
+          <Pressable
+            style={[styles.finishButton, saving && styles.disabled]}
+            onPress={exit}
+            disabled={saving}
+          >
             <Text style={styles.finishText}>Закончить ✓</Text>
           </Pressable>
         </>
@@ -477,4 +564,69 @@ const styles = StyleSheet.create({
   primaryText: { color: C.white, fontWeight: '800', fontSize: 16 },
   finishButton: { backgroundColor: C.blue, borderRadius: 18, padding: 17, alignItems: 'center' },
   finishText: { color: C.primary, fontWeight: '800', fontSize: 16 },
+  scoreText: {
+    color: C.text,
+    fontSize: 17,
+    fontWeight: '800',
+    marginTop: 14,
+  },
+  savingText: {
+    color: C.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 18,
+  },
+  savedBox: {
+    width: '100%',
+    backgroundColor: '#E5F7EA',
+    borderRadius: 18,
+    padding: 15,
+    marginTop: 18,
+    alignItems: 'center',
+  },
+  savedTitle: {
+    color: '#20743B',
+    fontSize: 15,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  savedDescription: {
+    color: '#39784B',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 19,
+  },
+  errorBox: {
+    width: '100%',
+    backgroundColor: '#FFF0F0',
+    borderRadius: 18,
+    padding: 15,
+    marginTop: 18,
+    alignItems: 'center',
+  },
+  errorTitle: {
+    color: '#B42318',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  errorDescription: {
+    color: '#8F2929',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 7,
+    lineHeight: 19,
+  },
+  retryButton: {
+    backgroundColor: C.primary,
+    borderRadius: 15,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    marginTop: 14,
+  },
+  retryButtonText: {
+    color: C.white,
+    fontSize: 15,
+    fontWeight: '800',
+  },
 });

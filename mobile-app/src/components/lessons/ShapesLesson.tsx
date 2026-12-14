@@ -7,6 +7,8 @@ import React, {
 } from 'react';
 
 import {
+  ActivityIndicator,
+  Alert,
   Animated,
   Pressable,
   ScrollView,
@@ -28,6 +30,8 @@ import * as Speech from 'expo-speech';
 import {
   LearningColors as C,
 } from '@/constants/learning-theme';
+
+import { completeLesson } from '@/services/progress';
 
 type ShapesLessonProps = {
   onExit: () => void;
@@ -91,6 +95,10 @@ const shapes: ShapeItem[] = [
     background: '#FFE0EC',
   },
 ];
+
+// Actual English Shapes lesson ID from MongoDB.
+const LESSON_ID = '69e4a84bab24f2e38d893eec';
+const LESSON_TITLE = 'Shapes Lesson';
 
 const REQUIRED_ANSWERS = 5;
 
@@ -248,6 +256,9 @@ export default function ShapesLesson({
 
   const [matchIndex, setMatchIndex] =
     useState(0);
+
+  const [isSaving, setIsSaving] = useState(false);
+  const saveInProgress = useRef(false);
 
   const popAnimation = useRef(
     new Animated.Value(1)
@@ -464,11 +475,64 @@ export default function ShapesLesson({
     setStage('learn');
   }
 
-  // Return to the English lesson categories.
-  function finishLesson() {
+  // Leave the lesson without marking it as completed.
+  function handleExit() {
+    if (saveInProgress.current) {
+      return;
+    }
+
     clearRoundTimer();
     void Speech.stop().catch(() => {});
     onExit();
+  }
+
+  // Save the completed Shapes lesson to the signed-in learner's account.
+  async function finishLesson() {
+    if (saveInProgress.current) {
+      return;
+    }
+
+    if (
+      stage !== 'complete' ||
+      correctAnswers < REQUIRED_ANSWERS ||
+      matchedNames.length !== shapes.length
+    ) {
+      Alert.alert(
+        'Keep Practising!',
+        'Complete the shape practice and matching activities before finishing the lesson.'
+      );
+      return;
+    }
+
+    saveInProgress.current = true;
+    setIsSaving(true);
+    clearRoundTimer();
+    void Speech.stop().catch(() => {});
+
+    try {
+      await completeLesson(LESSON_ID, LESSON_TITLE);
+
+      Alert.alert(
+        'Lesson completed!',
+        'Your Shapes lesson progress has been saved.',
+        [
+          {
+            text: 'Continue',
+            onPress: onExit,
+          },
+        ],
+        { cancelable: false }
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unable to save your lesson progress. Please try again.';
+
+      Alert.alert('Could not save progress', message);
+      saveInProgress.current = false;
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -482,7 +546,7 @@ export default function ShapesLesson({
         <>
           <Pressable
             accessibilityRole="button"
-            onPress={finishLesson}
+            onPress={handleExit}
             style={styles.backButton}
           >
             <Text style={styles.backText}>
@@ -846,7 +910,7 @@ export default function ShapesLesson({
         <>
           <Pressable
             accessibilityRole="button"
-            onPress={finishLesson}
+            onPress={handleExit}
             style={styles.backButton}
           >
             <Text style={styles.backText}>
@@ -890,12 +954,31 @@ export default function ShapesLesson({
 
           <Pressable
             accessibilityRole="button"
-            onPress={finishLesson}
-            style={styles.finishButton}
+            disabled={isSaving}
+            onPress={() => void finishLesson()}
+            style={[
+              styles.finishButton,
+              isSaving && { opacity: 0.7 },
+            ]}
           >
-            <Text style={styles.finishButtonText}>
-              Finish Lesson ✓
-            </Text>
+            {isSaving ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 9,
+                }}
+              >
+                <ActivityIndicator color={C.primary} />
+                <Text style={styles.finishButtonText}>
+                  Saving Progress...
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.finishButtonText}>
+                Finish Lesson ✓
+              </Text>
+            )}
           </Pressable>
         </>
       )}

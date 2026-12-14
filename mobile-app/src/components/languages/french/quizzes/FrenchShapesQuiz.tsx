@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import Svg, { Circle, Rect, Ellipse, Polygon, Path } from 'react-native-svg';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeQuiz } from '@/services/progress';
 
 type Props = { onExit: () => void };
 type Stage = 'pictures' | 'riddles' | 'words' | 'complete';
@@ -89,6 +90,10 @@ export default function FrenchShapesQuiz({ onExit }: Props) {
   const [selected, setSelected] = useState<ShapeId | null>(null);
   const [feedback, setFeedback] = useState('');
   const [soundOn, setSoundOn] = useState(true);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'success' | 'error'>('saving');
+  const [saveError, setSaveError] = useState('');
+  const [saveRetry, setSaveRetry] = useState(0);
   const soundRef = useRef(true);
   const voiceRef = useRef<string | undefined>(undefined);
   const generationRef = useRef(0);
@@ -155,6 +160,39 @@ export default function FrenchShapesQuiz({ onExit }: Props) {
     return () => { clearTimeout(timer); stopSpeech(); };
   }, [stage, index, prompt, speak, stopSpeech]);
 
+  // Save the result as soon as the child reaches the congratulations screen.
+  // The screen stays visible while saving; returning is enabled only after confirmation.
+  useEffect(() => {
+    if (stage !== 'complete') return;
+
+    let active = true;
+    setSaveStatus('saving');
+    setSaveError('');
+
+    completeQuiz({
+      quizId: '6b1ab769a74a5e248537df90',
+      title: 'Shapes Quiz',
+      score: correctCount,
+    })
+      .then(() => {
+        if (active) setSaveStatus('success');
+      })
+      .catch((error) => {
+        if (active) {
+          setSaveStatus('error');
+          setSaveError(
+            error instanceof Error
+              ? error.message
+              : 'Your quiz progress could not be saved. Please try again.'
+          );
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [stage, correctCount, saveRetry]);
+
   useEffect(() => {
     if (stage === 'complete') void speak('Félicitations ! Tu as terminé le quiz des formes !');
   }, [stage, speak]);
@@ -189,6 +227,7 @@ export default function FrenchShapesQuiz({ onExit }: Props) {
       return;
     }
     setLocked(true);
+    setCorrectCount((value) => value + 1);
     setFeedback('🌟 Bravo ! Bonne réponse !');
     clearAdvance();
     if (!soundRef.current) {
@@ -220,7 +259,16 @@ export default function FrenchShapesQuiz({ onExit }: Props) {
   };
 
   const exit = () => { clearAdvance(); stopSpeech(); onExit(); };
-  const replay = () => { clearAdvance(); stopSpeech(); resetQuestion(); setStage('pictures'); setIndex(0); };
+  const replay = () => {
+    clearAdvance();
+    stopSpeech();
+    resetQuestion();
+    setCorrectCount(0);
+    setSaveStatus('saving');
+    setSaveError('');
+    setStage('pictures');
+    setIndex(0);
+  };
   const previous = () => {
     clearAdvance(); stopSpeech(); resetQuestion();
     if (stage === 'riddles') { setStage('pictures'); setIndex(0); }
@@ -247,13 +295,41 @@ export default function FrenchShapesQuiz({ onExit }: Props) {
             <Text style={styles.completeEmoji}>🏆 ⭐ 🇫🇷</Text>
             <Text style={styles.completeTitle}>Champion des formes !</Text>
             <Text style={styles.completeMessage}>Bravo ! Tu as terminé les trois niveaux du quiz des formes !</Text>
+            <Text style={styles.completeMessage}>Score : {correctCount} / 15</Text>
             <Text style={styles.stars}>⭐ ⭐ ⭐</Text>
+            {saveStatus === 'saving' && (
+              <Text style={styles.saveMessage}>Enregistrement de tes progrès...</Text>
+            )}
+            {saveStatus === 'success' && (
+              <Text style={styles.saveSuccess}>✓ Progression enregistrée avec succès !</Text>
+            )}
+            {saveStatus === 'error' && (
+              <Text style={styles.saveError}>
+                {saveError || 'Impossible d’enregistrer tes progrès.'}
+              </Text>
+            )}
           </View>
           <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={replay}>
             <Text style={styles.primaryText}>🔄 Rejouer</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" style={styles.finishButton} onPress={exit}>
-            <Text style={styles.finishText}>Terminer ✓</Text>
+          {saveStatus === 'error' && (
+            <Pressable
+              accessibilityRole="button"
+              style={styles.primaryButton}
+              onPress={() => setSaveRetry((value) => value + 1)}
+            >
+              <Text style={styles.primaryText}>Réessayer l’enregistrement</Text>
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.finishButton, saveStatus !== 'success' && styles.disabledFinish]}
+            disabled={saveStatus !== 'success'}
+            onPress={exit}
+          >
+            <Text style={styles.finishText}>
+              {saveStatus === 'success' ? 'Retour aux catégories ✓' : 'Veuillez patienter...'}
+            </Text>
           </Pressable>
         </>
       ) : (
@@ -356,4 +432,8 @@ const styles = StyleSheet.create({
   primaryText: { color: C.white, fontWeight: '800', fontSize: 16 },
   finishButton: { backgroundColor: C.blue, borderRadius: 18, padding: 17, alignItems: 'center' },
   finishText: { color: C.primary, fontWeight: '800', fontSize: 16 },
+  saveMessage: { color: C.textSecondary, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 14 },
+  saveSuccess: { color: '#238447', fontSize: 15, fontWeight: '800', textAlign: 'center', marginTop: 14 },
+  saveError: { color: '#B42332', fontSize: 14, fontWeight: '700', textAlign: 'center', lineHeight: 21, marginTop: 14 },
+  disabledFinish: { opacity: 0.45 },
 });

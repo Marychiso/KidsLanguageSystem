@@ -1,3 +1,4 @@
+
 import React, { useEffect, useRef, useState } from 'react';
 import {
   SafeAreaView,
@@ -6,11 +7,12 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Alert,
 } from 'react-native';
 import { router } from 'expo-router';
 import * as Speech from 'expo-speech';
+import { completeLesson } from '@/services/progress';
 
-// Russian Cyrillic letters with child-friendly example words and sentences.
 type RussianCard = {
   upper: string;
   lower: string;
@@ -23,7 +25,6 @@ type RussianCard = {
   exampleEnglish: string;
 };
 
-// Russian Cyrillic alphabet has 33 letters, including two unvoiced signs (ъ and ь).
 const CARDS: RussianCard[] = [
   { upper: 'А', lower: 'а', sound: 'a', word: 'арбуз', english: 'Watermelon', emoji: '🍉', note: 'Letter А (а) • Sound clue: a. English is only an approximate guide.', example: 'Это арбуз.', exampleEnglish: 'This is a watermelon.' },
   { upper: 'Б', lower: 'б', sound: 'b', word: 'банан', english: 'Banana', emoji: '🍌', note: 'Letter Б (б) • Sound clue: b. English is only an approximate guide.', example: 'Это банан.', exampleEnglish: 'This is a banana.' },
@@ -68,6 +69,8 @@ export default function RussianAlphabetLesson() {
   const [index, setIndex] = useState(0);
   const [soundOn, setSoundOn] = useState(true);
   const [finished, setFinished] = useState(false);
+  const [saving, setSaving] = useState(false);
+
   const current = CARDS[index];
 
   const narrationId = useRef(0);
@@ -75,26 +78,39 @@ export default function RussianAlphabetLesson() {
 
   function stopNarration() {
     narrationId.current += 1;
+
     if (pauseTimer.current !== null) {
       clearTimeout(pauseTimer.current);
       pauseTimer.current = null;
     }
+
     void Speech.stop();
   }
 
   function speakCurrent() {
     stopNarration();
+
     if (!soundOn || finished) return;
+
     const id = narrationId.current;
-    // Speak the actual Russian word, not the English sound clue.
+
     Speech.speak(current.word, {
-      language: 'ru-RU', rate: 0.72, pitch: 1,
+      language: 'ru-RU',
+      rate: 0.72,
+      pitch: 1,
       onDone: () => {
         if (id !== narrationId.current) return;
+
         pauseTimer.current = setTimeout(() => {
           pauseTimer.current = null;
+
           if (id !== narrationId.current) return;
-          Speech.speak(current.example, { language: 'ru-RU', rate: 0.77, pitch: 1 });
+
+          Speech.speak(current.example, {
+            language: 'ru-RU',
+            rate: 0.77,
+            pitch: 1,
+          });
         }, 850);
       },
     });
@@ -105,7 +121,9 @@ export default function RussianAlphabetLesson() {
       stopNarration();
       return;
     }
+
     const timer = setTimeout(speakCurrent, 350);
+
     return () => {
       clearTimeout(timer);
       stopNarration();
@@ -114,19 +132,57 @@ export default function RussianAlphabetLesson() {
 
   function goBack() {
     stopNarration();
-    if (router.canGoBack()) router.back();
-    else router.replace({ pathname: '/mary/categories', params: { language: 'russian', activity: 'lessons' } });
+
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace({
+        pathname: '/mary/categories',
+        params: {
+          language: 'russian',
+          activity: 'lessons',
+        },
+      });
+    }
   }
 
-  function next() {
+  async function saveProgress() {
+    await completeLesson(
+      '6b1c031da74a5e248537dfaf',
+      'Alphabet Lesson'
+    );
+  }
+
+  async function next() {
     stopNarration();
-    if (index === CARDS.length - 1) setFinished(true);
-    else setIndex(i => i + 1);
+
+    if (index !== CARDS.length - 1) {
+      setIndex((i) => i + 1);
+      return;
+    }
+
+    if (saving || finished) return;
+
+    setSaving(true);
+
+    try {
+      await saveProgress();
+      setFinished(true);
+    } catch (error) {
+      Alert.alert(
+        'Progress not saved',
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.'
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   function previous() {
     stopNarration();
-    setIndex(i => Math.max(0, i - 1));
+    setIndex((i) => Math.max(0, i - 1));
   }
 
   function replay() {
@@ -137,71 +193,163 @@ export default function RussianAlphabetLesson() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topRow}>
-          <TouchableOpacity accessibilityRole="button" style={styles.smallButton} onPress={goBack}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.smallButton}
+            onPress={goBack}
+          >
             <Text style={styles.smallButtonText}>‹ Back</Text>
           </TouchableOpacity>
-          <TouchableOpacity accessibilityRole="button" style={styles.smallButton} onPress={() => {
-            stopNarration();
-            setSoundOn(v => !v);
-          }}>
-            <Text style={styles.smallButtonText}>{soundOn ? '🔊 Sound On' : '🔇 Sound Off'}</Text>
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.smallButton}
+            onPress={() => {
+              stopNarration();
+              setSoundOn((v) => !v);
+            }}
+          >
+            <Text style={styles.smallButtonText}>
+              {soundOn ? '🔊 Sound On' : '🔇 Sound Off'}
+            </Text>
           </TouchableOpacity>
         </View>
 
         <Text style={styles.eyebrow}>РУССКИЙ • RUSSIAN</Text>
         <Text style={styles.heading}>Русский алфавит 🔤</Text>
-        <Text style={styles.subtitle}>Russian Alphabet • 33 Cyrillic letters and beginner words!</Text>
+        <Text style={styles.subtitle}>
+          Russian Alphabet • 33 Cyrillic letters and beginner words!
+        </Text>
 
         {finished ? (
           <View style={styles.card}>
             <Text style={styles.celebration}>🏆🎉🌟</Text>
+
             <Text style={styles.word}>Молодец!</Text>
-            <Text style={styles.english}>Amazing! You learned all {CARDS.length} Russian letters!</Text>
-            <TouchableOpacity accessibilityRole="button" style={styles.primaryButton} onPress={replay}>
+
+            <Text style={styles.english}>
+              Amazing! You learned all {CARDS.length} Russian letters!
+            </Text>
+
+            <Text style={styles.savedMessage}>
+              Progress saved successfully!
+            </Text>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.primaryButton}
+              onPress={replay}
+            >
               <Text style={styles.primaryText}>🔁 Learn Again</Text>
             </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={goBack}>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.secondaryButton}
+              onPress={goBack}
+            >
               <Text style={styles.secondaryText}>Back to Categories</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <>
             <View style={styles.progressRow}>
-              <Text style={styles.progressText}>Card {index + 1} of {CARDS.length}</Text>
-              <Text style={styles.progressText}>{Math.round(((index + 1) / CARDS.length) * 100)}%</Text>
+              <Text style={styles.progressText}>
+                Card {index + 1} of {CARDS.length}
+              </Text>
+
+              <Text style={styles.progressText}>
+                {Math.round(((index + 1) / CARDS.length) * 100)}%
+              </Text>
             </View>
+
             <View style={styles.track}>
-              <View style={[styles.fill, { width: `${((index + 1) / CARDS.length) * 100}%` }]} />
+              <View
+                style={[
+                  styles.fill,
+                  {
+                    width: `${((index + 1) / CARDS.length) * 100}%`,
+                  },
+                ]}
+              />
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.kind}>{'🔤 LETTER & WORD'}</Text>
+              <Text style={styles.kind}>🔤 LETTER & WORD</Text>
+
               <View style={styles.characterCircle}>
                 <Text style={styles.letter}>{current.upper}</Text>
               </View>
-              <Text style={styles.letterHint}>{current.lower}  •  {current.sound}</Text>
+
+              <Text style={styles.letterHint}>
+                {current.lower} • {current.sound}
+              </Text>
+
               <Text style={styles.emoji}>{current.emoji}</Text>
+
               <Text style={styles.word}>{current.word}</Text>
+
               <Text style={styles.english}>{current.english}</Text>
+
               <Text style={styles.note}>{current.note}</Text>
+
               <View style={styles.exampleBox}>
                 <Text style={styles.exampleTitle}>Try this example</Text>
-                <Text style={styles.exampleRussian}>{current.example}</Text>
-                <Text style={styles.exampleEnglish}>{current.exampleEnglish}</Text>
+
+                <Text style={styles.exampleRussian}>
+                  {current.example}
+                </Text>
+
+                <Text style={styles.exampleEnglish}>
+                  {current.exampleEnglish}
+                </Text>
               </View>
-              <TouchableOpacity accessibilityRole="button" style={styles.listenButton} onPress={speakCurrent}>
+
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.listenButton}
+                onPress={speakCurrent}
+              >
                 <Text style={styles.listenText}>🔊 Hear Russian</Text>
               </TouchableOpacity>
             </View>
+
             <View style={styles.navigation}>
-              <TouchableOpacity accessibilityRole="button" disabled={index === 0}
-                style={[styles.secondaryButton, styles.navButton, index === 0 && styles.disabled]} onPress={previous}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={index === 0 || saving}
+                style={[
+                  styles.secondaryButton,
+                  styles.navButton,
+                  index === 0 && styles.disabled,
+                ]}
+                onPress={previous}
+              >
                 <Text style={styles.secondaryText}>← Previous</Text>
               </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" style={[styles.primaryButton, styles.navButton]} onPress={next}>
-                <Text style={styles.primaryText}>{index === CARDS.length - 1 ? 'Finish 🎉' : 'Next →'}</Text>
+
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={saving}
+                style={[
+                  styles.primaryButton,
+                  styles.navButton,
+                  saving && styles.disabled,
+                ]}
+                onPress={next}
+              >
+                <Text style={styles.primaryText}>
+                  {saving
+                    ? 'Saving...'
+                    : index === CARDS.length - 1
+                      ? 'Finish 🎉'
+                      : 'Next →'}
+                </Text>
               </TouchableOpacity>
             </View>
           </>
@@ -212,39 +360,220 @@ export default function RussianAlphabetLesson() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: BACKGROUND },
-  container: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 40 },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 26 },
-  smallButton: { backgroundColor: '#FFFFFF', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 18 },
-  smallButtonText: { color: PURPLE, fontSize: 14, fontWeight: '700' },
-  eyebrow: { color: PURPLE, fontWeight: '800', letterSpacing: 1.2, textAlign: 'center', fontSize: 12 },
-  heading: { color: DARK, fontWeight: '900', textAlign: 'center', fontSize: 29, marginTop: 8 },
-  subtitle: { color: '#766E8D', textAlign: 'center', fontSize: 15, marginTop: 8, marginBottom: 24 },
-  progressRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 9 },
-  progressText: { color: '#6C6282', fontWeight: '700' },
-  track: { backgroundColor: '#E1D8F7', height: 11, borderRadius: 12, overflow: 'hidden', marginBottom: 22 },
-  fill: { backgroundColor: '#8C71D9', height: '100%', borderRadius: 12 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 30, paddingHorizontal: 22, paddingVertical: 28, alignItems: 'center', shadowColor: '#9276CA', shadowOpacity: 0.11, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
-  kind: { fontSize: 12, fontWeight: '900', color: PURPLE, letterSpacing: 1.5 },
-  characterCircle: { minHeight: 132, minWidth: 132, paddingHorizontal: 10, borderRadius: 34, justifyContent: 'center', alignItems: 'center', backgroundColor: '#E9DDFF', marginTop: 16 },
-  letter: { fontSize: 68, color: PURPLE, fontWeight: '800', textAlign: 'center' },
-  letterHint: { fontSize: 23, color: DARK, fontWeight: '800', marginTop: 12 },
-  emoji: { fontSize: 56, marginTop: 14 },
-  celebration: { fontSize: 60, marginVertical: 24 },
-  word: { fontSize: 27, color: DARK, fontWeight: '900', textAlign: 'center', marginTop: 4 },
-  english: { fontSize: 17, color: '#7C728E', textAlign: 'center', marginTop: 7 },
-  note: { textAlign: 'center', color: '#655B76', fontSize: 14, marginTop: 12, lineHeight: 21 },
-  exampleBox: { backgroundColor: '#F6F2FF', borderRadius: 20, paddingHorizontal: 20, paddingVertical: 16, alignItems: 'center', width: '100%', marginTop: 18 },
-  exampleTitle: { color: PURPLE, fontWeight: '800', fontSize: 12 },
-  exampleRussian: { fontSize: 24, color: DARK, fontWeight: '900', marginTop: 6 },
-  exampleEnglish: { fontSize: 13, color: '#7C728E', marginTop: 4 },
-  listenButton: { backgroundColor: '#E8F4FF', paddingHorizontal: 25, paddingVertical: 15, borderRadius: 20, marginTop: 24 },
-  listenText: { color: '#3064B0', fontWeight: '800', fontSize: 17 },
-  navigation: { flexDirection: 'row', gap: 12, marginTop: 18 },
-  navButton: { flex: 1 },
-  primaryButton: { backgroundColor: PURPLE, paddingVertical: 17, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', marginTop: 14 },
-  primaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  secondaryButton: { backgroundColor: '#E9DFFB', paddingVertical: 17, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', marginTop: 14 },
-  secondaryText: { color: PURPLE, fontWeight: '800', fontSize: 16 },
-  disabled: { opacity: 0.4 },
+  safe: {
+    flex: 1,
+    backgroundColor: BACKGROUND,
+  },
+  container: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 40,
+  },
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 26,
+  },
+  smallButton: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 18,
+  },
+  smallButtonText: {
+    color: PURPLE,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  eyebrow: {
+    color: PURPLE,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    textAlign: 'center',
+    fontSize: 12,
+  },
+  heading: {
+    color: DARK,
+    fontWeight: '900',
+    textAlign: 'center',
+    fontSize: 29,
+    marginTop: 8,
+  },
+  subtitle: {
+    color: '#766E8D',
+    textAlign: 'center',
+    fontSize: 15,
+    marginTop: 8,
+    marginBottom: 24,
+  },
+  progressRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 9,
+  },
+  progressText: {
+    color: '#6C6282',
+    fontWeight: '700',
+  },
+  track: {
+    backgroundColor: '#E1D8F7',
+    height: 11,
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginBottom: 22,
+  },
+  fill: {
+    backgroundColor: '#8C71D9',
+    height: '100%',
+    borderRadius: 12,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 30,
+    paddingHorizontal: 22,
+    paddingVertical: 28,
+    alignItems: 'center',
+    shadowColor: '#9276CA',
+    shadowOpacity: 0.11,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 3,
+  },
+  kind: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: PURPLE,
+    letterSpacing: 1.5,
+  },
+  characterCircle: {
+    minHeight: 132,
+    minWidth: 132,
+    paddingHorizontal: 10,
+    borderRadius: 34,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#E9DDFF',
+    marginTop: 16,
+  },
+  letter: {
+    fontSize: 68,
+    color: PURPLE,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  letterHint: {
+    fontSize: 23,
+    color: DARK,
+    fontWeight: '800',
+    marginTop: 12,
+  },
+  emoji: {
+    fontSize: 56,
+    marginTop: 14,
+  },
+  celebration: {
+    fontSize: 60,
+    marginVertical: 24,
+  },
+  word: {
+    fontSize: 27,
+    color: DARK,
+    fontWeight: '900',
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  english: {
+    fontSize: 17,
+    color: '#7C728E',
+    textAlign: 'center',
+    marginTop: 7,
+  },
+  savedMessage: {
+    color: '#27834A',
+    fontSize: 15,
+    fontWeight: '800',
+    marginTop: 15,
+    textAlign: 'center',
+  },
+  note: {
+    textAlign: 'center',
+    color: '#655B76',
+    fontSize: 14,
+    marginTop: 12,
+    lineHeight: 21,
+  },
+  exampleBox: {
+    backgroundColor: '#F6F2FF',
+    borderRadius: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    alignItems: 'center',
+    width: '100%',
+    marginTop: 18,
+  },
+  exampleTitle: {
+    color: PURPLE,
+    fontWeight: '800',
+    fontSize: 12,
+  },
+  exampleRussian: {
+    fontSize: 24,
+    color: DARK,
+    fontWeight: '900',
+    marginTop: 6,
+  },
+  exampleEnglish: {
+    fontSize: 13,
+    color: '#7C728E',
+    marginTop: 4,
+  },
+  listenButton: {
+    backgroundColor: '#E8F4FF',
+    paddingHorizontal: 25,
+    paddingVertical: 15,
+    borderRadius: 20,
+    marginTop: 24,
+  },
+  listenText: {
+    color: '#3064B0',
+    fontWeight: '800',
+    fontSize: 17,
+  },
+  navigation: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 18,
+  },
+  navButton: {
+    flex: 1,
+  },
+  primaryButton: {
+    backgroundColor: PURPLE,
+    paddingVertical: 17,
+    paddingHorizontal: 20,
+    borderRadius: 18,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  primaryText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  secondaryButton: {
+    backgroundColor: '#E9DFFB',
+    paddingVertical: 17,
+    paddingHorizontal: 20,
+    borderRadius: 18,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  secondaryText: {
+    color: PURPLE,
+    fontWeight: '800',
+    fontSize: 16,
+  },
+  disabled: {
+    opacity: 0.4,
+  },
 });

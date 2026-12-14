@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   SafeAreaView,
   ScrollView,
@@ -10,7 +11,9 @@ import {
 import { router } from 'expo-router';
 import * as Speech from 'expo-speech';
 
-// Mandarin fruit vocabulary: Hanzi, tone-marked Pinyin, matching fruit emojis, and example sentences.
+import { apiRequest } from '@/services/api';
+import { completeLesson } from '@/services/progress';
+
 type MandarinCard = {
   kind: 'fruit';
   hanzi: string;
@@ -22,6 +25,14 @@ type MandarinCard = {
   examplePinyin: string;
   exampleEnglish: string;
 };
+
+type LessonRecord = {
+  _id: string;
+  title: string;
+  category: string;
+};
+
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 const CARDS: MandarinCard[] = [
   { kind: 'fruit', hanzi: '苹果', pinyin: 'píngguǒ', english: 'Apple', emoji: '🍎', note: '苹 píng is a second tone; 果 guǒ is a third tone.', example: '苹果是红色的。', examplePinyin: 'píngguǒ shì hóngsè de', exampleEnglish: 'The apple is red.' },
@@ -40,64 +51,195 @@ const PURPLE = '#6842AD';
 const DARK = '#302849';
 const BACKGROUND = '#F6F2FF';
 
+const CHINESE_LANGUAGE_ID = '6b183364ca12cb526a8d6a70';
+
 export default function MandarinFruitsLesson() {
   const [index, setIndex] = useState(0);
   const [soundOn, setSoundOn] = useState(true);
   const [finished, setFinished] = useState(false);
+
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [saveError, setSaveError] = useState('');
+
   const current = CARDS[index];
 
   const narrationId = useRef(0);
   const pauseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function stopNarration() {
+  const mountedRef = useRef(true);
+  const savingRef = useRef(false);
+  const savedRef = useRef(false);
+
+  const stopNarration = useCallback(() => {
     narrationId.current += 1;
+
     if (pauseTimer.current !== null) {
       clearTimeout(pauseTimer.current);
       pauseTimer.current = null;
     }
-    void Speech.stop();
-  }
 
-  function speakCurrent() {
+    void Speech.stop();
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+      stopNarration();
+    };
+  }, [stopNarration]);
+
+  const speakCurrent = useCallback(() => {
     stopNarration();
+
     if (!soundOn || finished) return;
+
     const id = narrationId.current;
-    // Speak HANZI rather than Pinyin so the Chinese TTS reads the fruit word.
+
+    // Speak Chinese characters rather than Pinyin.
     Speech.speak(current.hanzi, {
-      language: 'zh-CN', rate: 0.72, pitch: 1,
+      language: 'zh-CN',
+      rate: 0.72,
+      pitch: 1,
       onDone: () => {
         if (id !== narrationId.current) return;
+
         pauseTimer.current = setTimeout(() => {
           pauseTimer.current = null;
+
           if (id !== narrationId.current) return;
-          Speech.speak(current.example, { language: 'zh-CN', rate: 0.77, pitch: 1 });
+
+          Speech.speak(current.example, {
+            language: 'zh-CN',
+            rate: 0.77,
+            pitch: 1,
+          });
         }, 850);
       },
     });
-  }
+  }, [current, soundOn, finished, stopNarration]);
 
   useEffect(() => {
     if (finished || !soundOn) {
       stopNarration();
       return;
     }
+
     const timer = setTimeout(speakCurrent, 350);
+
     return () => {
       clearTimeout(timer);
       stopNarration();
     };
-  }, [index, soundOn, finished]);
+  }, [index, soundOn, finished, speakCurrent, stopNarration]);
+
+  // Retrieve the Chinese Fruits lesson from MongoDB.
+  const findLesson = async (): Promise<LessonRecord> => {
+    const response = await apiRequest<unknown>(
+      `/lessons/language/${CHINESE_LANGUAGE_ID}`
+    );
+
+    const records = Array.isArray(response)
+      ? response
+      : response &&
+          typeof response === 'object' &&
+          'value' in response &&
+          Array.isArray(response.value)
+        ? response.value
+        : [];
+
+    const matches = records.filter(
+      (item: any) =>
+        item &&
+        typeof item.category === 'string' &&
+        item.category.toLowerCase() === 'fruits'
+    );
+
+    if (matches.length !== 1) {
+      throw new Error(
+        'Chinese Fruits Lesson could not be uniquely identified in the backend.'
+      );
+    }
+
+    const lesson = matches[0];
+
+    if (
+      typeof lesson._id !== 'string' ||
+      typeof lesson.title !== 'string' ||
+      !lesson.title.trim()
+    ) {
+      throw new Error(
+        'Chinese Fruits Lesson has incomplete backend details.'
+      );
+    }
+
+    return lesson as LessonRecord;
+  };
+
+  // Save completion for the currently signed-in learner.
+  const saveLessonProgress = useCallback(async () => {
+    if (savingRef.current || savedRef.current) return;
+
+    savingRef.current = true;
+    setSaveStatus('saving');
+    setSaveError('');
+
+    try {
+      const lesson = await findLesson();
+
+      await completeLesson(lesson._id, lesson.title);
+
+      savedRef.current = true;
+
+      if (mountedRef.current) {
+        setSaveStatus('saved');
+      }
+    } catch (error) {
+      console.error('Chinese Fruits Lesson progress error:', error);
+
+      if (mountedRef.current) {
+        setSaveStatus('error');
+
+        setSaveError(
+          error instanceof Error
+            ? error.message
+            : 'Your lesson progress could not be saved. Please try again.'
+        );
+      }
+    } finally {
+      savingRef.current = false;
+    }
+  }, []);
+
+  // Save automatically when all ten fruit cards are completed.
+  useEffect(() => {
+    if (finished) {
+      void saveLessonProgress();
+    }
+  }, [finished, saveLessonProgress]);
 
   function goBack() {
     stopNarration();
-    if (router.canGoBack()) router.back();
-    else router.replace({ pathname: '/mary/categories', params: { language: 'chinese', activity: 'lessons' } });
+
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace({
+        pathname: '/mary/categories',
+        params: { language: 'chinese', activity: 'lessons' },
+      });
+    }
   }
 
   function next() {
     stopNarration();
-    if (index === CARDS.length - 1) setFinished(true);
-    else setIndex(i => i + 1);
+
+    if (index === CARDS.length - 1) {
+      setFinished(true);
+    } else {
+      setIndex(i => i + 1);
+    }
   }
 
   function previous() {
@@ -106,80 +248,230 @@ export default function MandarinFruitsLesson() {
   }
 
   function replay() {
+    if (savingRef.current) return;
+
     stopNarration();
+
+    savedRef.current = false;
+
+    setSaveStatus('idle');
+    setSaveError('');
     setIndex(0);
     setFinished(false);
   }
 
+  function retrySaving() {
+    if (savingRef.current || savedRef.current) return;
+
+    void saveLessonProgress();
+  }
+
+  function toggleSound() {
+    stopNarration();
+    setSoundOn(v => !v);
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topRow}>
-          <TouchableOpacity accessibilityRole="button" style={styles.smallButton} onPress={goBack}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.smallButton}
+            onPress={goBack}
+          >
             <Text style={styles.smallButtonText}>‹ Back</Text>
           </TouchableOpacity>
-          <TouchableOpacity accessibilityRole="button" style={styles.smallButton} onPress={() => {
-            stopNarration();
-            setSoundOn(v => !v);
-          }}>
-            <Text style={styles.smallButtonText}>{soundOn ? '🔊 Sound On' : '🔇 Sound Off'}</Text>
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.smallButton}
+            onPress={toggleSound}
+          >
+            <Text style={styles.smallButtonText}>
+              {soundOn ? '🔊 Sound On' : '🔇 Sound Off'}
+            </Text>
           </TouchableOpacity>
         </View>
 
         <Text style={styles.eyebrow}>中文 • MANDARIN CHINESE</Text>
+
         <Text style={styles.heading}>水果 🍎</Text>
-        <Text style={styles.subtitle}>Fruits • Discover delicious fruit names in Mandarin!</Text>
+
+        <Text style={styles.subtitle}>
+          Fruits • Discover delicious fruit names in Mandarin!
+        </Text>
 
         {finished ? (
           <View style={styles.card}>
             <Text style={styles.celebration}>🏆🎉🌟</Text>
+
             <Text style={styles.word}>太棒了！</Text>
-            <Text style={styles.english}>Amazing! You learned {CARDS.length} fruit names in Mandarin!</Text>
-            <TouchableOpacity accessibilityRole="button" style={styles.primaryButton} onPress={replay}>
+
+            <Text style={styles.english}>
+              Amazing! You learned {CARDS.length} fruit names in Mandarin!
+            </Text>
+
+            <View style={styles.statusCard}>
+              {saveStatus === 'saving' && (
+                <>
+                  <Text style={styles.statusEmoji}>⏳</Text>
+                  <Text style={styles.statusTitle}>
+                    Saving your progress...
+                  </Text>
+                </>
+              )}
+
+              {saveStatus === 'saved' && (
+                <>
+                  <Text style={styles.statusEmoji}>✅</Text>
+                  <Text style={styles.successTitle}>
+                    Progress saved successfully!
+                  </Text>
+                </>
+              )}
+
+              {saveStatus === 'error' && (
+                <>
+                  <Text style={styles.statusEmoji}>⚠️</Text>
+
+                  <Text style={styles.errorTitle}>
+                    Progress could not be saved.
+                  </Text>
+
+                  <Text style={styles.statusText}>
+                    {saveError}
+                  </Text>
+
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={styles.retryButton}
+                    onPress={retrySaving}
+                  >
+                    <Text style={styles.retryText}>🔄 Try Again</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </View>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.primaryButton}
+              onPress={replay}
+              disabled={saveStatus === 'saving'}
+            >
               <Text style={styles.primaryText}>🔁 Learn Again</Text>
             </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={goBack}>
-              <Text style={styles.secondaryText}>Back to Categories</Text>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.secondaryButton}
+              onPress={goBack}
+            >
+              <Text style={styles.secondaryText}>
+                Back to Categories
+              </Text>
             </TouchableOpacity>
           </View>
         ) : (
           <>
             <View style={styles.progressRow}>
-              <Text style={styles.progressText}>Card {index + 1} of {CARDS.length}</Text>
-              <Text style={styles.progressText}>{Math.round(((index + 1) / CARDS.length) * 100)}%</Text>
+              <Text style={styles.progressText}>
+                Card {index + 1} of {CARDS.length}
+              </Text>
+
+              <Text style={styles.progressText}>
+                {Math.round(((index + 1) / CARDS.length) * 100)}%
+              </Text>
             </View>
+
             <View style={styles.track}>
-              <View style={[styles.fill, { width: `${((index + 1) / CARDS.length) * 100}%` }]} />
+              <View
+                style={[
+                  styles.fill,
+                  {
+                    width: `${((index + 1) / CARDS.length) * 100}%`,
+                  },
+                ]}
+              />
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.kind}>{'🍉 FRUIT EXPLORERS'}</Text>
+              <Text style={styles.kind}>🍉 FRUIT EXPLORERS</Text>
+
               <View style={styles.characterCircle}>
                 <Text style={styles.hanzi}>{current.hanzi}</Text>
               </View>
+
               <Text style={styles.pinyin}>{current.pinyin}</Text>
-              <View style={styles.fruitFrame} accessibilityLabel={`${current.english} fruit illustration`}>
+
+              <View
+                style={styles.fruitFrame}
+                accessibilityLabel={`${current.english} fruit illustration`}
+              >
                 <Text style={styles.fruitEmoji}>{current.emoji}</Text>
               </View>
+
               <Text style={styles.word}>{current.english}</Text>
+
               <Text style={styles.note}>{current.note}</Text>
+
               <View style={styles.exampleBox}>
-                <Text style={styles.exampleTitle}>Say this sentence</Text>
-                <Text style={styles.exampleHanzi}>{current.example}</Text>
-                <Text style={styles.examplePinyin}>{current.examplePinyin}</Text>
-                <Text style={styles.exampleEnglish}>{current.exampleEnglish}</Text>
+                <Text style={styles.exampleTitle}>
+                  Say this sentence
+                </Text>
+
+                <Text style={styles.exampleHanzi}>
+                  {current.example}
+                </Text>
+
+                <Text style={styles.examplePinyin}>
+                  {current.examplePinyin}
+                </Text>
+
+                <Text style={styles.exampleEnglish}>
+                  {current.exampleEnglish}
+                </Text>
               </View>
-              <TouchableOpacity accessibilityRole="button" style={styles.listenButton} onPress={speakCurrent}>
-                <Text style={styles.listenText}>🔊 Hear Mandarin</Text>
+
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.listenButton}
+                onPress={speakCurrent}
+              >
+                <Text style={styles.listenText}>
+                  🔊 Hear Mandarin
+                </Text>
               </TouchableOpacity>
             </View>
+
             <View style={styles.navigation}>
-              <TouchableOpacity accessibilityRole="button" disabled={index === 0}
-                style={[styles.secondaryButton, styles.navButton, index === 0 && styles.disabled]} onPress={previous}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={index === 0}
+                style={[
+                  styles.secondaryButton,
+                  styles.navButton,
+                  index === 0 && styles.disabled,
+                ]}
+                onPress={previous}
+              >
                 <Text style={styles.secondaryText}>← Previous</Text>
               </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" style={[styles.primaryButton, styles.navButton]} onPress={next}>
-                <Text style={styles.primaryText}>{index === CARDS.length - 1 ? 'Finish 🎉' : 'Next →'}</Text>
+
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={[styles.primaryButton, styles.navButton]}
+                onPress={next}
+              >
+                <Text style={styles.primaryText}>
+                  {index === CARDS.length - 1
+                    ? 'Finish 🎉'
+                    : 'Next →'}
+                </Text>
               </TouchableOpacity>
             </View>
           </>
@@ -227,4 +519,12 @@ const styles = StyleSheet.create({
   secondaryButton: { backgroundColor: '#E9DFFB', paddingVertical: 17, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', marginTop: 14 },
   secondaryText: { color: PURPLE, fontWeight: '800', fontSize: 16 },
   disabled: { opacity: 0.4 },
+  statusCard: { width: '100%', backgroundColor: '#F4F0FF', borderRadius: 20, padding: 18, alignItems: 'center', marginTop: 18 },
+  statusEmoji: { fontSize: 32, marginBottom: 8 },
+  statusTitle: { color: DARK, fontWeight: '800', fontSize: 16, textAlign: 'center' },
+  successTitle: { color: '#21834A', fontWeight: '900', fontSize: 16, textAlign: 'center' },
+  errorTitle: { color: '#C34242', fontWeight: '900', fontSize: 16, textAlign: 'center' },
+  statusText: { color: '#756989', fontSize: 13, textAlign: 'center', lineHeight: 20, marginTop: 8 },
+  retryButton: { backgroundColor: '#FCE5E5', paddingHorizontal: 24, paddingVertical: 13, borderRadius: 16, marginTop: 16 },
+  retryText: { color: '#B53B3B', fontWeight: '800', fontSize: 15 },
 });

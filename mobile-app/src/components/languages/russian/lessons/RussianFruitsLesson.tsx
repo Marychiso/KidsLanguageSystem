@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import * as Speech from 'expo-speech';
+import { completeLesson } from '@/services/progress';
 
 // Ten beginner-friendly Russian fruits with matching illustrations and example sentences.
 type RussianCard = {
@@ -38,11 +39,18 @@ const PURPLE = '#6842AD';
 const DARK = '#302849';
 const BACKGROUND = '#F6F2FF';
 
+// Exact Russian Fruits lesson ID registered in the backend.
+const RUSSIAN_FRUITS_LESSON_ID = '6b1c031ea74a5e248537dfb5';
+
 export default function RussianFruitsLesson() {
   const [index, setIndex] = useState(0);
   const [soundOn, setSoundOn] = useState(true);
   const [finished, setFinished] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const current = CARDS[index];
+  const savingRef = useRef(false);
 
   const narrationId = useRef(0);
   const pauseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -92,10 +100,36 @@ export default function RussianFruitsLesson() {
     else router.replace({ pathname: '/mary/categories', params: { language: 'russian', activity: 'lessons' } });
   }
 
+  async function finishLesson() {
+    if (savingRef.current || saved) return;
+
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError('');
+
+    try {
+      await completeLesson(RUSSIAN_FRUITS_LESSON_ID, 'Fruits Lesson');
+      setSaved(true);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : 'Progress could not be saved. Please try again.'
+      );
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
   function next() {
     stopNarration();
-    if (index === CARDS.length - 1) setFinished(true);
-    else setIndex(i => i + 1);
+    if (index === CARDS.length - 1) {
+      setFinished(true);
+      void finishLesson();
+    } else {
+      setIndex(i => i + 1);
+    }
   }
 
   function previous() {
@@ -107,6 +141,10 @@ export default function RussianFruitsLesson() {
     stopNarration();
     setIndex(0);
     setFinished(false);
+    setSaved(false);
+    setSaveError('');
+    setSaving(false);
+    savingRef.current = false;
   }
 
   return (
@@ -133,6 +171,33 @@ export default function RussianFruitsLesson() {
             <Text style={styles.celebration}>🏆🎉🌟</Text>
             <Text style={styles.word}>Молодец!</Text>
             <Text style={styles.english}>Amazing! You learned all {CARDS.length} fruits!</Text>
+
+            {saving && (
+              <Text style={styles.progressStatus}>Saving your progress...</Text>
+            )}
+
+            {saved && (
+              <View style={styles.successBox}>
+                <Text style={styles.successText}>✓ Progress saved successfully!</Text>
+                <Text style={styles.successSubText}>Your Russian Fruits lesson has been completed.</Text>
+              </View>
+            )}
+
+            {!!saveError && (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>Progress not saved.</Text>
+                <Text style={styles.errorDescription}>{saveError}</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={styles.retryButton}
+                  onPress={() => void finishLesson()}
+                  disabled={saving}
+                >
+                  <Text style={styles.primaryText}>Try Again</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             <TouchableOpacity accessibilityRole="button" style={styles.primaryButton} onPress={replay}>
               <Text style={styles.primaryText}>🔁 Learn Again</Text>
             </TouchableOpacity>
@@ -175,8 +240,8 @@ export default function RussianFruitsLesson() {
                 style={[styles.secondaryButton, styles.navButton, index === 0 && styles.disabled]} onPress={previous}>
                 <Text style={styles.secondaryText}>← Previous</Text>
               </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" style={[styles.primaryButton, styles.navButton]} onPress={next}>
-                <Text style={styles.primaryText}>{index === CARDS.length - 1 ? 'Finish 🎉' : 'Next →'}</Text>
+              <TouchableOpacity accessibilityRole="button" style={[styles.primaryButton, styles.navButton, saving && styles.disabled]} onPress={next} disabled={saving}>
+                <Text style={styles.primaryText}>{saving ? 'Saving...' : index === CARDS.length - 1 ? 'Finish 🎉' : 'Next →'}</Text>
               </TouchableOpacity>
             </View>
           </>
@@ -222,4 +287,43 @@ const styles = StyleSheet.create({
   secondaryButton: { backgroundColor: '#E9DFFB', paddingVertical: 17, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', marginTop: 14 },
   secondaryText: { color: PURPLE, fontWeight: '800', fontSize: 16 },
   disabled: { opacity: 0.4 },
+  progressStatus: { color: PURPLE, fontWeight: '700', marginTop: 18 },
+  successBox: {
+    backgroundColor: '#E5F7EA',
+    padding: 16,
+    borderRadius: 18,
+    width: '100%',
+    marginTop: 20,
+    alignItems: 'center',
+  },
+  successText: { color: '#20743B', fontSize: 15, fontWeight: '800' },
+  successSubText: {
+    color: '#39784B',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 5,
+  },
+  errorBox: {
+    backgroundColor: '#FFF0F0',
+    padding: 16,
+    borderRadius: 18,
+    width: '100%',
+    marginTop: 20,
+    alignItems: 'center',
+  },
+  errorText: { color: '#B42318', fontWeight: '900', fontSize: 16 },
+  errorDescription: {
+    color: '#8F2929',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 7,
+    lineHeight: 20,
+  },
+  retryButton: {
+    backgroundColor: PURPLE,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 15,
+    marginTop: 14,
+  },
 });

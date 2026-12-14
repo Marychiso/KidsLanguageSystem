@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeQuiz } from '@/services/progress';
 
 type Props = { onExit: () => void };
 type Stage = 'detective' | 'objects' | 'sorting' | 'complete';
@@ -67,6 +68,9 @@ export default function FrenchColorsQuiz({ onExit }: Props) {
   const [selected, setSelected] = useState<ColorId | null>(null);
   const [feedback, setFeedback] = useState('');
   const [soundOn, setSoundOn] = useState(true);
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'success' | 'error'>('saving');
+  const [saveError, setSaveError] = useState('');
+  const saveStarted = useRef(false);
   const soundRef = useRef(true);
   const voiceRef = useRef<string | undefined>(undefined);
   const speechGeneration = useRef(0);
@@ -139,11 +143,35 @@ export default function FrenchColorsQuiz({ onExit }: Props) {
     };
   }, [stage, index, prompt, speak, stopSpeech]);
 
-  useEffect(() => {
-    if (stage === 'complete') {
-      void speak('Félicitations ! Tu as terminé le quiz des couleurs !');
+  const saveQuizResult = useCallback(async () => {
+    setSaveStatus('saving');
+    setSaveError('');
+    try {
+      await completeQuiz({
+        quizId: '6b1ab768a74a5e248537df8c',
+        title: 'Colors Quiz',
+        score: 15,
+      });
+      setSaveStatus('success');
+    } catch (error) {
+      console.warn('French Colors Quiz progress save failed:', error);
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : 'We could not save your quiz progress. Please try again.'
+      );
+      setSaveStatus('error');
     }
-  }, [stage, speak]);
+  }, []);
+
+  useEffect(() => {
+    if (stage !== 'complete') return;
+    void speak('Félicitations ! Tu as terminé le quiz des couleurs !');
+    if (!saveStarted.current) {
+      saveStarted.current = true;
+      void saveQuizResult();
+    }
+  }, [stage, speak, saveQuizResult]);
 
   useEffect(() => () => {
     clearAdvance();
@@ -214,7 +242,14 @@ export default function FrenchColorsQuiz({ onExit }: Props) {
     stopSpeech();
     resetAnswer();
     setIndex(0);
+    setSaveStatus('saving');
+    setSaveError('');
+    saveStarted.current = false;
     setStage('detective');
+  }
+
+  function retrySave() {
+    void saveQuizResult();
   }
 
   function exit() {
@@ -252,6 +287,21 @@ export default function FrenchColorsQuiz({ onExit }: Props) {
             <Text style={styles.completeTitle}>Champion des couleurs !</Text>
             <Text style={styles.completeMessage}>Bravo ! Tu as terminé les trois niveaux du quiz des couleurs !</Text>
             <Text style={styles.stars}>⭐ ⭐ ⭐</Text>
+            <View style={styles.saveStatusCard}>
+              {saveStatus === 'saving' ? (
+                <Text style={styles.saveStatusText}>⏳ Saving your progress...</Text>
+              ) : saveStatus === 'success' ? (
+                <Text style={styles.saveSuccessText}>✅ Success! Your quiz progress has been saved!</Text>
+              ) : (
+                <>
+                  <Text style={styles.saveErrorText}>⚠️ Your progress could not be saved.</Text>
+                  {!!saveError && <Text style={styles.saveErrorDetail}>{saveError}</Text>}
+                  <Pressable accessibilityRole="button" style={styles.retryButton} onPress={retrySave}>
+                    <Text style={styles.retryText}>Try Again</Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
           </View>
           <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={replay}>
             <Text style={styles.primaryText}>🔄 Rejouer</Text>
@@ -375,4 +425,11 @@ const styles = StyleSheet.create({
   primaryText: { color: C.white, fontWeight: '800', fontSize: 16 },
   finishButton: { backgroundColor: C.blue, borderRadius: 18, padding: 17, alignItems: 'center' },
   finishText: { color: C.primary, fontWeight: '800', fontSize: 16 },
+  saveStatusCard: { width: '100%', backgroundColor: C.white, borderRadius: 18, padding: 15, marginTop: 18 },
+  saveStatusText: { color: C.textSecondary, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  saveSuccessText: { color: '#21834A', fontSize: 15, fontWeight: '800', textAlign: 'center', lineHeight: 23 },
+  saveErrorText: { color: '#B42332', fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  saveErrorDetail: { color: C.textSecondary, fontSize: 12, textAlign: 'center', marginTop: 8, lineHeight: 18 },
+  retryButton: { backgroundColor: C.primary, borderRadius: 14, paddingHorizontal: 20, paddingVertical: 11, alignSelf: 'center', marginTop: 12 },
+  retryText: { color: C.white, fontSize: 14, fontWeight: '800' },
 });

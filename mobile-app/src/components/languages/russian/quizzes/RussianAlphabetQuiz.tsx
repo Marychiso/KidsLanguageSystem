@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import * as Speech from 'expo-speech';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeQuiz } from '@/services/progress';
 
 type Props = { onExit: () => void };
 type Stage = 'easy' | 'medium' | 'complete';
@@ -20,6 +21,12 @@ const MEDIUM_LETTERS = ['Ж', 'З', 'И', 'К', 'Л', 'М', 'Н', 'О', 'Р', '�
 const MEDIUM_TARGET = 5;
 const OPENING_DELAY = 1600;
 const SUCCESS_DELAY = 1500;
+
+// Russian Alphabet Quiz registered in the backend.
+const RUSSIAN_ALPHABET_QUIZ_ID = '6b1c031da74a5e248537dfb0';
+const QUIZ_TITLE = 'Alphabet Quiz';
+// Six easy-level letters plus five medium-level correct answers.
+const TOTAL_QUIZ_SCORE = EASY_LETTERS.length + MEDIUM_TARGET;
 
 function shuffle(values: string[]) {
   const copy = [...values];
@@ -57,7 +64,12 @@ export default function RussianAlphabetQuiz({ onExit }: Props) {
   const [feedback, setFeedback] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [progressSaved, setProgressSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
+  const saveInFlight = useRef(false);
+  const progressSavedRef = useRef(false);
   const soundOnRef = useRef(true);
   const voiceRef = useRef<string | undefined>(undefined);
   const generation = useRef(0);
@@ -217,6 +229,34 @@ export default function RussianAlphabetQuiz({ onExit }: Props) {
     }
   }
 
+  async function saveQuizProgress() {
+    if (saveInFlight.current || progressSavedRef.current) return;
+
+    saveInFlight.current = true;
+    setSaving(true);
+    setSaveError('');
+
+    try {
+      await completeQuiz({
+        quizId: RUSSIAN_ALPHABET_QUIZ_ID,
+        title: QUIZ_TITLE,
+        score: TOTAL_QUIZ_SCORE,
+      });
+
+      progressSavedRef.current = true;
+      setProgressSaved(true);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : 'Your quiz result could not be saved. Please try again.'
+      );
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
+    }
+  }
+
   function nextMediumQuestion(previous: string) {
     setMediumTarget(chooseTarget(MEDIUM_LETTERS, previous));
     setMediumChoices(shuffle(MEDIUM_LETTERS));
@@ -271,6 +311,7 @@ export default function RussianAlphabetQuiz({ onExit }: Props) {
         if (next >= MEDIUM_TARGET) {
           setStage('complete');
           void say('Замечательно! Ты закончил викторину!');
+          void saveQuizProgress();
         } else {
           nextMediumQuestion(target);
         }
@@ -304,6 +345,12 @@ export default function RussianAlphabetQuiz({ onExit }: Props) {
   function replay() {
     clearAnswerTimer();
     stopSpeech();
+
+    progressSavedRef.current = false;
+    saveInFlight.current = false;
+    setProgressSaved(false);
+    setSaveError('');
+    setSaving(false);
 
     setEasyIndex(0);
     setEasyComplete(false);
@@ -378,12 +425,46 @@ export default function RussianAlphabetQuiz({ onExit }: Props) {
             </Text>
 
             <Text style={styles.stars}>⭐ ⭐ ⭐</Text>
+            <Text style={styles.scoreText}>
+              Score: {TOTAL_QUIZ_SCORE} / {TOTAL_QUIZ_SCORE}
+            </Text>
+
+            {saving && (
+              <Text style={styles.savingText}>Saving your result...</Text>
+            )}
+
+            {progressSaved && (
+              <View style={styles.savedBox}>
+                <Text style={styles.savedTitle}>✓ Progress saved successfully!</Text>
+                <Text style={styles.savedDescription}>
+                  Your Russian Alphabet Quiz result has been recorded.
+                </Text>
+              </View>
+            )}
+
+            {!!saveError && (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorTitle}>Progress not saved.</Text>
+                <Text style={styles.errorDescription}>{saveError}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={saving}
+                  onPress={() => void saveQuizProgress()}
+                  style={[styles.retryButton, saving && styles.disabled]}
+                >
+                  <Text style={styles.retryButtonText}>
+                    {saving ? 'Saving...' : 'Try Again'}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
           </View>
 
           <Pressable
             accessibilityRole="button"
             style={styles.mainButton}
             onPress={replay}
+            disabled={saving}
           >
             <Text style={styles.mainButtonText}>
               🔄 Играть снова
@@ -394,6 +475,7 @@ export default function RussianAlphabetQuiz({ onExit }: Props) {
             accessibilityRole="button"
             style={styles.secondaryButton}
             onPress={exit}
+            disabled={saving}
           >
             <Text style={styles.secondaryText}>
               Завершить ✓
@@ -794,5 +876,80 @@ const styles = StyleSheet.create({
     color: C.primary,
     fontWeight: '800',
     fontSize: 16,
+  },
+
+  scoreText: {
+    color: C.text,
+    fontSize: 17,
+    fontWeight: '800',
+    marginTop: 14,
+  },
+
+  savingText: {
+    color: C.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 18,
+  },
+
+  savedBox: {
+    width: '100%',
+    backgroundColor: '#E5F7EA',
+    borderRadius: 18,
+    padding: 15,
+    marginTop: 18,
+    alignItems: 'center',
+  },
+
+  savedTitle: {
+    color: '#20743B',
+    fontSize: 15,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+
+  savedDescription: {
+    color: '#39784B',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 19,
+  },
+
+  errorBox: {
+    width: '100%',
+    backgroundColor: '#FFF0F0',
+    borderRadius: 18,
+    padding: 15,
+    marginTop: 18,
+    alignItems: 'center',
+  },
+
+  errorTitle: {
+    color: '#B42318',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+
+  errorDescription: {
+    color: '#8F2929',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 7,
+    lineHeight: 19,
+  },
+
+  retryButton: {
+    backgroundColor: C.primary,
+    borderRadius: 15,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    marginTop: 14,
+  },
+
+  retryButtonText: {
+    color: C.white,
+    fontSize: 15,
+    fontWeight: '800',
   },
 });

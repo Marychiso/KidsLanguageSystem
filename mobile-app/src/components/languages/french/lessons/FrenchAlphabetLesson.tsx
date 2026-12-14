@@ -12,6 +12,7 @@ import {
   StyleSheet,
   Text,
   View,
+  ActivityIndicator,
 } from 'react-native';
 
 import {
@@ -23,6 +24,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Speech from 'expo-speech';
 
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeLesson } from '@/services/progress';
 
 type LetterItem = {
   letter: string;
@@ -30,6 +32,11 @@ type LetterItem = {
   meaning: string;
   emoji: string;
 };
+
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
+const FRENCH_LESSON_ID = '6b1ab766a74a5e248537df87';
+const FRENCH_LESSON_TITLE = 'Alphabet Lesson';
 
 const LETTERS: LetterItem[] = [
   { letter: 'A', word: 'Avion', meaning: 'Airplane', emoji: '✈️' },
@@ -68,9 +75,13 @@ export default function FrenchAlphabetLesson() {
   const [ready, setReady] = useState(false);
   const [completed, setCompleted] = useState(false);
 
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [saveError, setSaveError] = useState('');
+
   const soundOnRef = useRef(true);
   const speechGeneration = useRef(0);
   const voiceRef = useRef<string | undefined>(undefined);
+  const saveInProgress = useRef(false);
 
   const current = LETTERS[index];
 
@@ -106,34 +117,25 @@ export default function FrenchAlphabetLesson() {
     }
   }, []);
 
-  // Find an available French voice.
+  // Load an available French voice.
   useEffect(() => {
     let active = true;
 
     async function loadFrenchVoice() {
       try {
-        const voices =
-          await Speech.getAvailableVoicesAsync();
+        const voices = await Speech.getAvailableVoicesAsync();
 
         const frenchVoices = voices.filter(
-          (voice) =>
-            voice.language
-              .toLowerCase()
-              .startsWith('fr-fr')
+          (voice) => voice.language.toLowerCase().startsWith('fr-fr')
         );
 
         const otherFrench = voices.filter(
-          (voice) =>
-            voice.language
-              .toLowerCase()
-              .startsWith('fr')
+          (voice) => voice.language.toLowerCase().startsWith('fr')
         );
 
         const selected =
           frenchVoices.find(
-            (voice) =>
-              voice.quality ===
-              Speech.VoiceQuality.Enhanced
+            (voice) => voice.quality === Speech.VoiceQuality.Enhanced
           ) ??
           frenchVoices[0] ??
           otherFrench[0];
@@ -153,7 +155,7 @@ export default function FrenchAlphabetLesson() {
     };
   }, []);
 
-  // Announce each new letter after a short pause.
+  // Announce each new letter.
   useEffect(() => {
     if (completed) return;
 
@@ -183,6 +185,39 @@ export default function FrenchAlphabetLesson() {
       stopSpeech();
     };
   }, [stopSpeech]);
+
+  // Save lesson completion to MongoDB.
+  async function saveLessonProgress() {
+    if (saveInProgress.current || saveStatus === 'saved') {
+      return;
+    }
+
+    saveInProgress.current = true;
+    setSaveStatus('saving');
+    setSaveError('');
+
+    try {
+      await completeLesson(
+        FRENCH_LESSON_ID,
+        FRENCH_LESSON_TITLE
+      );
+
+      setSaveStatus('saved');
+      console.log('French Alphabet Lesson progress saved.');
+    } catch (error) {
+      console.error('French lesson progress error:', error);
+
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to save your progress. Please try again.'
+      );
+
+      setSaveStatus('error');
+    } finally {
+      saveInProgress.current = false;
+    }
+  }
 
   function toggleSound() {
     const next = !soundOnRef.current;
@@ -221,17 +256,16 @@ export default function FrenchAlphabetLesson() {
     if (index < LETTERS.length - 1) {
       setIndex((previous) => previous + 1);
     } else {
+      // Show congratulations before saving.
       setCompleted(true);
+      void saveLessonProgress();
     }
   }
 
   function previousLetter() {
     stopSpeech();
 
-    if (completed) {
-      setCompleted(false);
-      return;
-    }
+    if (completed) return;
 
     if (index > 0) {
       setIndex((previous) => previous - 1);
@@ -240,11 +274,22 @@ export default function FrenchAlphabetLesson() {
     }
   }
 
+  function retrySaving() {
+    if (saveStatus === 'error') {
+      void saveLessonProgress();
+    }
+  }
+
   function replay() {
     stopSpeech();
+
     setIndex(0);
     setReady(false);
     setCompleted(false);
+
+    setSaveStatus('idle');
+    setSaveError('');
+    saveInProgress.current = false;
   }
 
   return (
@@ -306,21 +351,84 @@ export default function FrenchAlphabetLesson() {
               </Text>
             </View>
 
+            {/* PROGRESS SAVING AND SUCCESS MESSAGE */}
+            <View style={styles.saveCard}>
+              {saveStatus === 'saving' && (
+                <>
+                  <ActivityIndicator
+                    size="large"
+                    color={C.primary}
+                  />
+                  <Text style={styles.savingText}>
+                    Saving your progress...
+                  </Text>
+                </>
+              )}
+
+              {saveStatus === 'saved' && (
+                <>
+                  <Text style={styles.saveSuccessEmoji}>
+                    ✅ 🎉
+                  </Text>
+                  <Text style={styles.successText}>
+                    Progress saved successfully!
+                  </Text>
+                  <Text style={styles.saveDescription}>
+                    Your French Alphabet lesson has been completed.
+                  </Text>
+                </>
+              )}
+
+              {saveStatus === 'error' && (
+                <>
+                  <Text style={styles.errorEmoji}>
+                    ⚠️
+                  </Text>
+                  <Text style={styles.errorTitle}>
+                    Could not save progress
+                  </Text>
+                  <Text style={styles.errorText}>
+                    {saveError}
+                  </Text>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={retrySaving}
+                    style={styles.retryButton}
+                  >
+                    <Text style={styles.retryText}>
+                      🔄 Try Again
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+
             <Pressable
-              onPress={replay}
-              style={styles.primaryButton}
+              accessibilityRole="button"
+              disabled={saveStatus !== 'saved'}
+              onPress={goBack}
+              style={[
+                styles.secondaryButton,
+                saveStatus !== 'saved' && styles.disabledButton,
+              ]}
             >
-              <Text style={styles.primaryText}>
-                🔄 Recommencer
+              <Text style={styles.secondaryText}>
+                Terminer ✓
               </Text>
             </Pressable>
 
             <Pressable
-              onPress={goBack}
-              style={styles.secondaryButton}
+              accessibilityRole="button"
+              disabled={saveStatus === 'saving'}
+              onPress={replay}
+              style={[
+                styles.primaryButton,
+                saveStatus === 'saving' && styles.disabledButton,
+              ]}
             >
-              <Text style={styles.secondaryText}>
-                Terminer ✓
+              <Text style={styles.primaryText}>
+                🔄 Recommencer
               </Text>
             </Pressable>
           </>
@@ -349,8 +457,7 @@ export default function FrenchAlphabetLesson() {
                     styles.progressFill,
                     {
                       width: `${
-                        ((index + 1) / LETTERS.length) *
-                        100
+                        ((index + 1) / LETTERS.length) * 100
                       }%`,
                     },
                   ]}
@@ -387,14 +494,11 @@ export default function FrenchAlphabetLesson() {
                 accessibilityRole="button"
                 disabled={!soundOn || !ready}
                 onPress={() =>
-                  void speak(
-                    `${current.letter}. ${current.word}.`
-                  )
+                  void speak(`${current.letter}. ${current.word}.`)
                 }
                 style={[
                   styles.listenButton,
-                  (!soundOn || !ready) &&
-                    styles.disabledButton,
+                  (!soundOn || !ready) && styles.disabledButton,
                 ]}
               >
                 <Text style={styles.listenText}>
@@ -660,6 +764,64 @@ const styles = StyleSheet.create({
     fontSize: 35,
     marginTop: 22,
   },
+  saveCard: {
+    backgroundColor: '#E2F5E5',
+    padding: 22,
+    borderRadius: 22,
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  savingText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: C.text,
+    marginTop: 12,
+  },
+  saveSuccessEmoji: {
+    fontSize: 34,
+    marginBottom: 10,
+  },
+  successText: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#247A43',
+    textAlign: 'center',
+  },
+  saveDescription: {
+    fontSize: 14,
+    color: C.textSecondary,
+    textAlign: 'center',
+    marginTop: 8,
+    lineHeight: 21,
+  },
+  errorEmoji: {
+    fontSize: 34,
+    marginBottom: 10,
+  },
+  errorTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#A33C3C',
+    marginBottom: 8,
+  },
+  errorText: {
+    fontSize: 14,
+    color: C.text,
+    textAlign: 'center',
+    lineHeight: 21,
+  },
+  retryButton: {
+    backgroundColor: C.primary,
+    paddingHorizontal: 24,
+    paddingVertical: 13,
+    borderRadius: 17,
+    marginTop: 17,
+  },
+  retryText: {
+    color: C.white,
+    fontSize: 15,
+    fontWeight: '800',
+  },
   primaryButton: {
     backgroundColor: C.primary,
     padding: 17,
@@ -677,6 +839,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 18,
     alignItems: 'center',
+    marginBottom: 15,
   },
   secondaryText: {
     color: C.primary,

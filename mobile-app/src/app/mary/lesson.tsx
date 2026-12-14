@@ -1,6 +1,5 @@
 
 import React from 'react';
-
 import {
   View,
   Text,
@@ -15,17 +14,18 @@ import {
 } from 'expo-router';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
-
 import { LearningColors as C } from '@/constants/learning-theme';
 
-// All five English lesson components
+// English lessons
 import AlphabetLesson from '@/components/lessons/AlphabetLesson';
 import AnimalsLesson from '@/components/lessons/AnimalsLesson';
 import ColorsLesson from '@/components/lessons/ColorsLesson';
 import FruitsLesson from '@/components/lessons/FruitsLesson';
 import ShapesLesson from '@/components/lessons/ShapesLesson';
 
-// Five lesson categories
+// French lessons
+import FrenchAlphabetLesson from '@/components/languages/french/lessons/FrenchAlphabetLesson';
+
 const categoryNames: Record<string, string> = {
   alphabet: 'Alphabet',
   animals: 'Animals',
@@ -34,14 +34,13 @@ const categoryNames: Record<string, string> = {
   shapes: 'Shapes',
 };
 
-// Available languages
 const languageNames: Record<string, string> = {
   english: 'English',
   french: 'French',
   turkish: 'Turkish',
   spanish: 'Spanish',
   chinese: 'Chinese',
-  swahili: 'Swahili',
+  russian: 'Russian',
 };
 
 export default function LessonScreen() {
@@ -66,7 +65,6 @@ export default function LessonScreen() {
   const categoryName =
     categoryNames[categoryId] ?? 'Lesson';
 
-  // Return to the Categories screen.
   function handleBack() {
     if (router.canGoBack()) {
       router.back();
@@ -81,77 +79,69 @@ export default function LessonScreen() {
     }
   }
 
-  // English Alphabet Lesson
+  // FRENCH ALPHABET LESSON
   if (
-    languageId === 'english' &&
+    languageId === 'french' &&
     categoryId === 'alphabet'
   ) {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
+        <FrenchAlphabetLesson />
+      </SafeAreaView>
+    );
+  }
 
+  // ENGLISH ALPHABET
+  if (languageId === 'english' && categoryId === 'alphabet') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Stack.Screen options={{ headerShown: false }} />
         <AlphabetLesson onExit={handleBack} />
       </SafeAreaView>
     );
   }
 
-  // English Animals Lesson
-  if (
-    languageId === 'english' &&
-    categoryId === 'animals'
-  ) {
+  // ENGLISH ANIMALS
+  if (languageId === 'english' && categoryId === 'animals') {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
-
         <AnimalsLesson onExit={handleBack} />
       </SafeAreaView>
     );
   }
 
-  // English Colors Lesson
-  if (
-    languageId === 'english' &&
-    categoryId === 'colors'
-  ) {
+  // ENGLISH COLORS
+  if (languageId === 'english' && categoryId === 'colors') {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
-
         <ColorsLesson onExit={handleBack} />
       </SafeAreaView>
     );
   }
 
-  // English Fruits Lesson
-  if (
-    languageId === 'english' &&
-    categoryId === 'fruits'
-  ) {
+  // ENGLISH FRUITS
+  if (languageId === 'english' && categoryId === 'fruits') {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
-
         <FruitsLesson onExit={handleBack} />
       </SafeAreaView>
     );
   }
 
-  // NEW: English Shapes Lesson
-  if (
-    languageId === 'english' &&
-    categoryId === 'shapes'
-  ) {
+  // ENGLISH SHAPES
+  if (languageId === 'english' && categoryId === 'shapes') {
     return (
       <SafeAreaView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
-
         <ShapesLesson onExit={handleBack} />
       </SafeAreaView>
     );
   }
 
-  // Temporary screen for lessons not yet developed
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -159,19 +149,14 @@ export default function LessonScreen() {
       <View style={styles.content}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Go back to categories"
           onPress={handleBack}
           style={styles.backButton}
         >
-          <Text style={styles.backText}>
-            ← Go Back
-          </Text>
+          <Text style={styles.backText}>← Go Back</Text>
         </Pressable>
 
         <View style={styles.messageCard}>
-          <Text style={styles.emoji}>
-            🌈📚✨
-          </Text>
+          <Text style={styles.emoji}>🌈📚✨</Text>
 
           <Text style={styles.title}>
             {languageName} {categoryName} Lesson
@@ -187,7 +172,6 @@ export default function LessonScreen() {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Choose another category"
             onPress={handleBack}
             style={styles.chooseButton}
           >
@@ -206,13 +190,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
   },
-
   content: {
     flex: 1,
     paddingHorizontal: 20,
     paddingTop: 14,
   },
-
   backButton: {
     alignSelf: 'flex-start',
     backgroundColor: C.blue,
@@ -223,13 +205,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 20,
   },
-
   backText: {
     color: C.primary,
     fontSize: 15,
     fontWeight: '800',
   },
-
   messageCard: {
     backgroundColor: C.green,
     borderRadius: 30,
@@ -237,12 +217,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 30,
   },
-
   emoji: {
     fontSize: 60,
     marginBottom: 15,
   },
-
   title: {
     fontSize: 25,
     fontWeight: '800',
@@ -250,7 +228,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 12,
   },
-
   description: {
     fontSize: 16,
     fontWeight: '700',
@@ -258,7 +235,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 24,
   },
-
   subText: {
     fontSize: 14,
     color: C.textSecondary,
@@ -266,7 +242,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: 10,
   },
-
   chooseButton: {
     backgroundColor: C.primary,
     borderRadius: 18,
@@ -274,7 +249,6 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
     marginTop: 25,
   },
-
   chooseText: {
     color: C.white,
     fontSize: 15,

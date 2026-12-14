@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 
 import {
+  Alert,
   Animated,
   Image,
   Pressable,
@@ -19,10 +20,15 @@ import {
 
 import * as Speech from 'expo-speech';
 import { LearningColors as C } from '@/constants/learning-theme';
+import { completeQuiz } from '@/services/progress';
 
 type Props = {
   onExit: () => void;
 };
+
+// Actual English Colors Quiz ID from MongoDB.
+const QUIZ_ID = '69f63033c33c6fd106aaa707';
+const QUIZ_TITLE = 'Colors Quiz';
 
 type Stage =
   | 'detective'
@@ -197,6 +203,11 @@ export default function ColorsQuiz({
     useState<Stage>('detective');
 
   const [round, setRound] = useState(0);
+
+  // One point is awarded for each correct answer across all 3 levels.
+  const [correctAnswers, setCorrectAnswers] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
+  const saveInProgress = useRef(false);
 
   const [questions, setQuestions] =
     useState<ColorName[]>(() => makeQuestions());
@@ -513,6 +524,7 @@ export default function ColorsQuiz({
       return;
     }
 
+    setCorrectAnswers((previous) => previous + 1);
     setLocked(true);
     setReady(false);
     setCorrectSelection(true);
@@ -542,13 +554,46 @@ export default function ColorsQuiz({
   }
 
   function replayQuiz() {
+    if (saveInProgress.current) return;
+    setCorrectAnswers(0);
     beginStage('detective');
   }
 
-  function finishQuiz() {
+  // Save first. Only leave after the backend confirms the result.
+  async function finishQuiz() {
+    if (saveInProgress.current || isSaving) return;
+
+    saveInProgress.current = true;
+    setIsSaving(true);
     clearAdvanceTimer();
     stopVoice();
-    onExit();
+
+    try {
+      const progress = await completeQuiz({
+        quizId: QUIZ_ID,
+        title: QUIZ_TITLE,
+        score: correctAnswers,
+      });
+
+      Alert.alert(
+        'Quiz Completed! 🎉',
+        `Amazing work! Your Colors Quiz result has been saved.\n\nScore: ${progress.score ?? correctAnswers} / ${ROUNDS_PER_LEVEL * 3}`,
+        [{ text: 'OK', onPress: onExit }]
+      );
+    } catch (error) {
+      saveInProgress.current = false;
+      setIsSaving(false);
+
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Your quiz result could not be saved. Please try again.';
+
+      Alert.alert(
+        'Could Not Save Result',
+        `${message}\n\nYour quiz is still complete. Tap Finish Quiz to retry.`
+      );
+    }
   }
 
   const progressWidth =
@@ -623,6 +668,10 @@ export default function ColorsQuiz({
               everything into the correct baskets!
             </Text>
 
+            <Text style={styles.completeMessage}>
+              Score: {correctAnswers} / {ROUNDS_PER_LEVEL * 3}
+            </Text>
+
             <Text style={styles.stars}>
               ⭐ ⭐ ⭐
             </Text>
@@ -644,11 +693,12 @@ export default function ColorsQuiz({
 
           <Pressable
             accessibilityRole="button"
-            onPress={finishQuiz}
-            style={styles.finishButton}
+            onPress={() => void finishQuiz()}
+            disabled={isSaving}
+            style={[styles.finishButton, isSaving && { opacity: 0.6 }]}
           >
             <Text style={styles.finishButtonText}>
-              Finish Quiz ✓
+              {isSaving ? 'Saving Result...' : 'Finish Quiz ✓'}
             </Text>
           </Pressable>
         </>
