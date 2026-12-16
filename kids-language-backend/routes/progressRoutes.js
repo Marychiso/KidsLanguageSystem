@@ -3,13 +3,35 @@ const express = require("express");
 const router = express.Router();
 
 const Progress = require("../models/ProgressModel");
+const Lesson = require("../models/LessonModel");
 const Story = require("../models/StoryModel");
+const Quiz = require("../models/QuizModel");
+const Game = require("../models/GameModel");
+
 const { requireAuth } = require("../middleware/authMiddleware");
 
-const CONTENT_TYPES = new Set(["lesson", "story", "quiz", "game"]);
+// Supported activity types.
+const CONTENT_TYPES = new Set([
+  "lesson",
+  "story",
+  "quiz",
+  "game"
+]);
 
+// Match each activity type to its database model.
+const CONTENT_MODELS = {
+  lesson: Lesson,
+  story: Story,
+  quiz: Quiz,
+  game: Game
+};
+
+// Validate MongoDB ObjectId format.
 function isObjectId(value) {
-  return typeof value === "string" && /^[a-f0-9]{24}$/i.test(value);
+  return (
+    typeof value === "string" &&
+    /^[a-f0-9]{24}$/i.test(value)
+  );
 }
 
 // Every progress endpoint requires authentication.
@@ -29,7 +51,6 @@ router.post("/add", async (req, res) => {
     userId,
     contentType,
     contentId,
-    title,
     completed,
     score
   } = body;
@@ -44,30 +65,36 @@ router.post("/add", async (req, res) => {
     });
   }
 
+  // Validate activity type.
   if (!CONTENT_TYPES.has(contentType)) {
     return res.status(400).json({
       message: "Content type must be lesson, story, quiz, or game."
     });
   }
 
+  // Validate content ID format.
   if (!isObjectId(contentId)) {
     return res.status(400).json({
       message: "A valid content ID is required."
     });
   }
 
+  // Validate completion status.
   if (completed !== undefined && typeof completed !== "boolean") {
     return res.status(400).json({
       message: "Completed must be true or false."
     });
   }
 
+  // Validate score.
   if (
     score !== undefined &&
     score !== null &&
-    (typeof score !== "number" ||
+    (
+      typeof score !== "number" ||
       !Number.isFinite(score) ||
-      score < 0)
+      score < 0
+    )
   ) {
     return res.status(400).json({
       message: "Score must be a non-negative number or null."
@@ -75,31 +102,25 @@ router.post("/add", async (req, res) => {
   }
 
   try {
-    let savedTitle;
+    // Select the correct database model.
+    const ContentModel = CONTENT_MODELS[contentType];
 
-    if (contentType === "story") {
-      // Retrieve the real story title from MongoDB.
-      const story = await Story.findById(contentId).select("title");
+    // Verify that the activity actually exists.
+    const content = await ContentModel
+      .findById(contentId)
+      .select("title")
+      .lean();
 
-      if (!story) {
-        return res.status(404).json({
-          message: "This story could not be found."
-        });
-      }
-
-      savedTitle = story.title;
-    } else {
-      if (typeof title !== "string" || !title.trim()) {
-        return res.status(400).json({
-          message: "A title is required."
-        });
-      }
-
-      savedTitle = title.trim();
+    // Reject nonexistent or incorrectly classified activities.
+    if (!content) {
+      return res.status(404).json({
+        message: `This ${contentType} could not be found.`
+      });
     }
 
+    // Use the official activity title from the database.
     const updates = {
-      title: savedTitle,
+      title: content.title,
       completed: completed === undefined ? true : completed
     };
 
@@ -111,6 +132,7 @@ router.post("/add", async (req, res) => {
       updates.score = score;
     }
 
+    // Update existing progress or create a new record.
     const progress = await Progress.findOneAndUpdate(
       {
         userId: req.user._id,
@@ -132,6 +154,7 @@ router.post("/add", async (req, res) => {
       message: "Progress saved successfully",
       progress
     });
+
   } catch (error) {
     console.error("Save progress failed:", error.name);
 
@@ -149,6 +172,7 @@ async function getOwnProgress(req, res) {
     }).sort({ updatedAt: -1 });
 
     return res.status(200).json(progress);
+
   } catch (error) {
     console.error("Read progress failed:", error.name);
 
